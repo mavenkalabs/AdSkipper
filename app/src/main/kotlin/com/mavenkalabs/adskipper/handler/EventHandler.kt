@@ -1,4 +1,4 @@
-package com.mavenkalabs.adskipper.service
+package com.mavenkalabs.adskipper.handler
 
 import android.accessibilityservice.AccessibilityService
 import android.view.accessibility.AccessibilityEvent

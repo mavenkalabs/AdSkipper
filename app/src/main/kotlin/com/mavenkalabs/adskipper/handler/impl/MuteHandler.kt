@@ -1,4 +1,4 @@
-package com.mavenkalabs.adskipper.service
+package com.mavenkalabs.adskipper.handler.impl
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Context.AUDIO_SERVICE
@@ -10,6 +10,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.preference.PreferenceManager
 import com.mavenkalabs.adskipper.R
 import com.mavenkalabs.adskipper.engage.UsageDataManager
+import com.mavenkalabs.adskipper.handler.EventHandler
 import com.mavenkalabs.adskipper.rules.BaseRule
 import com.mavenkalabs.adskipper.util.AppLog
 import java.util.concurrent.atomic.AtomicReference

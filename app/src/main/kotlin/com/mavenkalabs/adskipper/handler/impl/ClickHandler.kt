@@ -1,4 +1,4 @@
-package com.mavenkalabs.adskipper.service
+package com.mavenkalabs.adskipper.handler.impl
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
@@ -9,6 +9,7 @@ import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.mavenkalabs.adskipper.engage.UsageDataManager
+import com.mavenkalabs.adskipper.handler.EventHandler
 import com.mavenkalabs.adskipper.rules.BaseRule
 import com.mavenkalabs.adskipper.rules.RULE_PARAM_LAST_USER_CLICK_TS
 import com.mavenkalabs.adskipper.util.AppLog
