@@ -13,8 +13,8 @@ android {
         applicationId = "com.mavenkalabs.adskipper"
         minSdk = 24
         targetSdk = 37
-        versionCode = 27
-        versionName = "1.0.27"
+        versionCode = 28
+        versionName = "1.0.28"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -31,6 +31,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            resValue("string", "revcat_key", "test_gYbxHvTUKhmJljLcCpYfPGzvWSR")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -38,6 +41,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            resValue("string", "revcat_key", "goog_ycweEQBgTzAUEvLkxXeHaUmXILc")
         }
     }
     compileOptions {
@@ -46,6 +50,7 @@ android {
     }
     buildFeatures {
         viewBinding = true
+        resValues = true
     }
 }
 
@@ -68,28 +73,26 @@ dependencies {
     implementation("androidx.preference:preference:1.2.1")
     implementation("androidx.fragment:fragment:1.9.1")
     implementation("androidx.core:core-ktx:1.19.1")
-    implementation("com.revenuecat.purchases:purchases:11.3.0")
+    implementation("com.revenuecat.purchases:purchases:11.4.3")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20260814")
-    // Core library
-    androidTestImplementation("androidx.test:core:1.7.0")
-
-    // AndroidJUnitRunner and JUnit Rules
-    androidTestImplementation("androidx.test:runner:1.7.0")
-    androidTestImplementation("androidx.test:rules:1.7.0")
-    androidTestUtil("androidx.test:orchestrator:1.6.1")
-
-    // Assertions
-    androidTestImplementation("androidx.test.ext:junit:1.3.0")
-    androidTestImplementation("androidx.test.ext:truth:1.7.0")
-
-    // uiautomator
-    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.4.1")
-
     testImplementation(kotlin("test"))
     testImplementation("org.mockito.kotlin:mockito-kotlin:6.4.0")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 
+    // Core library
+    androidTestImplementation("androidx.test:core:1.7.0")
+    // AndroidJUnitRunner and JUnit Rules
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test:rules:1.7.0")
+    androidTestUtil("androidx.test:orchestrator:1.6.1")
+    // Assertions
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test.ext:truth:1.7.0")
+    // uiautomator
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.4.1")
 }
 
 val mockitoAgent = configurations.create("mockitoAgent")
