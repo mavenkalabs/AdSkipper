@@ -371,15 +371,16 @@ internal class AdSkipperServiceTest {
 
     @Test
     fun verifyMutePreferenceChangeDynamicUpdate() {
-        verify(sharedPreferencesMock)
+        verify(sharedPreferencesMock, times(2))
             .registerOnSharedPreferenceChangeListener(
                 listenerArgumentCaptor!!.capture()
             )
 
         doReturn(false).whenever(sharedPreferencesMock)
             .getBoolean(MUTE_ADS_PREF, false)
-        listenerArgumentCaptor!!.getValue()!!
-            .onSharedPreferenceChanged(sharedPreferencesMock, MUTE_ADS_PREF)
+        listenerArgumentCaptor!!.allValues!!.forEach {
+            it?.onSharedPreferenceChanged(sharedPreferencesMock, MUTE_ADS_PREF)
+        }
 
         whenever(
             nodeInfoMock.findAccessibilityNodeInfosByViewId(
