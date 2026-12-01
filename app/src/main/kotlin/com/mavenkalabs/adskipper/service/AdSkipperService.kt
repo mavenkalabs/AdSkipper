@@ -12,9 +12,10 @@ import com.mavenkalabs.adskipper.MainActivity
 import com.mavenkalabs.adskipper.R
 import com.mavenkalabs.adskipper.engage.StatsSummaryWorker
 import com.mavenkalabs.adskipper.engage.UsageDataManager
-import com.mavenkalabs.adskipper.handler.impl.ClickHandler
 import com.mavenkalabs.adskipper.handler.EventHandler
+import com.mavenkalabs.adskipper.handler.impl.ClickHandler
 import com.mavenkalabs.adskipper.handler.impl.MuteHandler
+import com.mavenkalabs.adskipper.handler.impl.ScreenshottingHandler
 import com.mavenkalabs.adskipper.rules.RulesParser
 import com.mavenkalabs.adskipper.util.AppLog
 import com.mavenkalabs.adskipper.util.ServiceFactory
@@ -65,7 +66,7 @@ class AdSkipperService : AccessibilityService() {
         eventHandlers = mapOf(
             "com.google.android.youtube" to listOf(
                 MuteHandler(
-                    rulesParser.orRules(
+                    this, rulesParser.orRules(
                         *listOf(
                         "player_learn_more_button",
                         "ad_progress_text",
@@ -73,9 +74,9 @@ class AdSkipperService : AccessibilityService() {
                         "ad_badge&!collapsible_ad_cta_overlay_container"
                     ).map
                     { rulesParser.parse(it, "com.google.android.youtube") }
-                        .toTypedArray()), this),
+                        .toTypedArray())),
                 ClickHandler(
-                    rulesParser.orRules(
+                    this, rulesParser.orRules(
                         *listOf(
                         "skip_ad_button",
                         "modern_miniplayer_skip_ad_button",
@@ -83,11 +84,11 @@ class AdSkipperService : AccessibilityService() {
                         "list_item_text[1]&_ruleid_no_recent_user_click,2000"
                     ).map
                     { rulesParser.parse(it, "com.google.android.youtube") }
-                        .toTypedArray()), this),
+                        .toTypedArray())),
             ),
             "com.google.android.apps.youtube.music" to listOf(
                 MuteHandler(
-                    rulesParser.orRules(
+                    this, rulesParser.orRules(
                     *listOf(
                         "player_learn_more_button",
                         "ad_progress_text"
@@ -98,10 +99,10 @@ class AdSkipperService : AccessibilityService() {
                             "com.google.android.apps.youtube.music"
                         )
                     }.toTypedArray()
-                ), this
+                )
                 ),
                 ClickHandler(
-                    rulesParser.orRules(
+                    this, rulesParser.orRules(
                         *listOf(
                         "skip_ad_button",
                         "snackbar_action&_ruleid_no_recent_user_click,10000"
@@ -112,8 +113,11 @@ class AdSkipperService : AccessibilityService() {
                             "com.google.android.apps.youtube.music"
                         )
                     }.toTypedArray()
-                ), this
+                )
                 ),
+            ),
+            "com.google.android.youtube.tv" to  listOf(
+                ScreenshottingHandler(this)
             )
         )
 

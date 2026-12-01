@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewClicked"
+    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows"
+    android:packageNames="com.google.android.youtube,com.google.android.apps.youtube.music,com.google.android.youtube.tv"
+    android:settingsActivity="com.mavenkalabs.adskipper.SettingsActivity"
+    android:canTakeScreenshot="true"
+    android:canPerformGestures="true"
+    android:canRetrieveWindowContent="true" />

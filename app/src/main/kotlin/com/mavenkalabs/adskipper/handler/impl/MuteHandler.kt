@@ -1,10 +1,8 @@
 package com.mavenkalabs.adskipper.handler.impl
 
 import android.accessibilityservice.AccessibilityService
-import android.content.Context.AUDIO_SERVICE
 import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
-import android.media.AudioManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.preference.PreferenceManager
@@ -15,7 +13,7 @@ import com.mavenkalabs.adskipper.rules.BaseRule
 import com.mavenkalabs.adskipper.util.AppLog
 import java.util.concurrent.atomic.AtomicReference
 
-class MuteHandler(rule: BaseRule, service: AccessibilityService): EventHandler(rule, service)  {
+class MuteHandler(service: AccessibilityService, rule: BaseRule): EventHandler(service, rule)  {
     private var muteAdsPref = false
     private var alreadyMuted = false
     private var prefChangeListener : AtomicReference<OnSharedPreferenceChangeListener>?
@@ -33,6 +31,8 @@ class MuteHandler(rule: BaseRule, service: AccessibilityService): EventHandler(r
 
 
     override fun handle(event: AccessibilityEvent, rootNode: AccessibilityNodeInfo) {
+        rule?:return
+
         if (muteAdsPref) {
             val conditionSatisfied = rule.apply(rootNode).isPassed
 
@@ -64,20 +64,6 @@ class MuteHandler(rule: BaseRule, service: AccessibilityService): EventHandler(r
         }
 
         prefChangeListener = null
-    }
-
-
-    private fun toggleMute(mute: Boolean) {
-        val audioManager = service.getSystemService(AUDIO_SERVICE) as AudioManager
-        val isCurrentlyMuted = audioManager.isStreamMute(AudioManager.STREAM_MUSIC)
-        if (isCurrentlyMuted != mute) {
-            audioManager.adjustStreamVolume(
-                AudioManager.STREAM_MUSIC,
-                if (mute) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE, 0
-            )
-        }
-
-        AppLog.d(TAG, "Toggling mute to $mute")
     }
 
     companion object {
