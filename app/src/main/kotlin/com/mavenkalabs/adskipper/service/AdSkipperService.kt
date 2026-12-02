@@ -3,6 +3,8 @@ package com.mavenkalabs.adskipper.service
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.SharedPreferences
+import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import android.view.accessibility.AccessibilityEvent
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
@@ -20,11 +22,13 @@ import com.mavenkalabs.adskipper.rules.RulesParser
 import com.mavenkalabs.adskipper.util.AppLog
 import com.mavenkalabs.adskipper.util.ServiceFactory
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 @SuppressLint("AccessibilityPolicy")
 class AdSkipperService : AccessibilityService() {
-    private lateinit var eventHandlers : Map<String, List<EventHandler>>
+    private lateinit var eventHandlers : MutableMap<String, List<EventHandler>>
 
+    private lateinit var prefChangeListener : AtomicReference<OnSharedPreferenceChangeListener>
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val eventPkgName =
@@ -50,6 +54,9 @@ class AdSkipperService : AccessibilityService() {
 
         ServiceFactory.getWorkManager(this).cancelUniqueWork(SUMMARY_WORK_NAME)
 
+        val prefs = PreferenceManager.getDefaultSharedPreferences(applicationContext)
+        prefs.unregisterOnSharedPreferenceChangeListener(prefChangeListener.get())
+
         return true
     }
 
@@ -61,65 +68,77 @@ class AdSkipperService : AccessibilityService() {
 
         val prefs = PreferenceManager.getDefaultSharedPreferences(applicationContext)
         if (prefs.getBoolean(getString(R.string.pref_key_enable_logging), false)) AppLog.enable() else AppLog.disable()
+        prefs.registerOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener { p: SharedPreferences?, key: String? ->
+            if (key == getString(R.string.pref_key_settings_tv_support)) {
+                 if (p!!.getBoolean(key, false)) {
+                     eventHandlers["com.google.android.youtube.tv"] = listOf(ScreenshottingHandler(this@AdSkipperService))
+                 } else {
+                     eventHandlers.remove("com.google.android.youtube.tv")
+                 }
+            }
+        }.also { prefChangeListener = AtomicReference(it) })
 
         val rulesParser = RulesParser()
-        eventHandlers = mapOf(
-            "com.google.android.youtube" to listOf(
+        eventHandlers = buildMap {
+            put ("com.google.android.youtube", listOf(
                 MuteHandler(
-                    this, rulesParser.orRules(
+                    this@AdSkipperService, rulesParser.orRules(
                         *listOf(
-                        "player_learn_more_button",
-                        "ad_progress_text",
-                        "modern_miniplayer_ad_badge",
-                        "ad_badge&!collapsible_ad_cta_overlay_container"
-                    ).map
-                    { rulesParser.parse(it, "com.google.android.youtube") }
-                        .toTypedArray())),
+                            "player_learn_more_button",
+                            "ad_progress_text",
+                            "modern_miniplayer_ad_badge",
+                            "ad_badge&!collapsible_ad_cta_overlay_container"
+                        ).map
+                        { rulesParser.parse(it, "com.google.android.youtube") }
+                            .toTypedArray())),
                 ClickHandler(
-                    this, rulesParser.orRules(
+                    this@AdSkipperService, rulesParser.orRules(
                         *listOf(
-                        "skip_ad_button",
-                        "modern_miniplayer_skip_ad_button",
-                        "overflow_button&expanded_cta_buttons&!player_learn_more_button",
-                        "list_item_text[1]&_ruleid_no_recent_user_click,2000"
-                    ).map
-                    { rulesParser.parse(it, "com.google.android.youtube") }
-                        .toTypedArray())),
-            ),
-            "com.google.android.apps.youtube.music" to listOf(
+                            "skip_ad_button",
+                            "modern_miniplayer_skip_ad_button",
+                            "overflow_button&expanded_cta_buttons&!player_learn_more_button",
+                            "list_item_text[1]&_ruleid_no_recent_user_click,2000"
+                        ).map
+                        { rulesParser.parse(it, "com.google.android.youtube") }
+                            .toTypedArray())),
+            ))
+
+            put("com.google.android.apps.youtube.music", listOf(
                 MuteHandler(
-                    this, rulesParser.orRules(
-                    *listOf(
-                        "player_learn_more_button",
-                        "ad_progress_text"
-                    ).map
-                    {
-                        rulesParser.parse(
-                            it,
-                            "com.google.android.apps.youtube.music"
-                        )
-                    }.toTypedArray()
-                )
+                    this@AdSkipperService, rulesParser.orRules(
+                        *listOf(
+                            "player_learn_more_button",
+                            "ad_progress_text"
+                        ).map
+                        {
+                            rulesParser.parse(
+                                it,
+                                "com.google.android.apps.youtube.music"
+                            )
+                        }.toTypedArray()
+                    )
                 ),
                 ClickHandler(
-                    this, rulesParser.orRules(
+                    this@AdSkipperService, rulesParser.orRules(
                         *listOf(
-                        "skip_ad_button",
-                        "snackbar_action&_ruleid_no_recent_user_click,10000"
-                    ).map
-                    {
-                        rulesParser.parse(
-                            it,
-                            "com.google.android.apps.youtube.music"
-                        )
-                    }.toTypedArray()
-                )
+                            "skip_ad_button",
+                            "snackbar_action&_ruleid_no_recent_user_click,10000"
+                        ).map
+                        {
+                            rulesParser.parse(
+                                it,
+                                "com.google.android.apps.youtube.music"
+                            )
+                        }.toTypedArray()
+                    )
                 ),
-            ),
-            "com.google.android.youtube.tv" to  listOf(
-                ScreenshottingHandler(this)
+            ))
+
+            if (prefs.getBoolean(getString(R.string.pref_key_settings_tv_support), false))
+                put("com.google.android.youtube.tv", listOf(ScreenshottingHandler(this@AdSkipperService))
             )
-        )
+        }.toMutableMap()
+
 
         // send back to main activity
         val requestTime = prefs.getLong(getString(R.string.pref_key_settings_nav_ts), 0L)

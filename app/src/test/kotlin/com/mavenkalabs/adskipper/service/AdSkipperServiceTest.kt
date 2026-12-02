@@ -371,7 +371,7 @@ internal class AdSkipperServiceTest {
 
     @Test
     fun verifyMutePreferenceChangeDynamicUpdate() {
-        verify(sharedPreferencesMock, times(2))
+        verify(sharedPreferencesMock, times(3))
             .registerOnSharedPreferenceChangeListener(
                 listenerArgumentCaptor!!.capture()
             )

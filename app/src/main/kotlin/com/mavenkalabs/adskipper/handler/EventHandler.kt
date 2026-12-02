@@ -20,8 +20,10 @@ abstract class EventHandler(val service: AccessibilityService, val rule: BaseRul
     protected fun tapAt(x: Float, y: Float) : Boolean {
         val clickPath = Path().apply { moveTo(x, y) }
         val stroke = StrokeDescription(clickPath, 0L, ViewConfiguration.getTapTimeout().toLong())
-        val gesture = GestureDescription.Builder().addStroke(stroke).build()
-        return service.dispatchGesture(gesture, null, null)
+        val gestureBuilder = GestureDescription.Builder()
+        gestureBuilder.addStroke(stroke)
+
+        return service.dispatchGesture(gestureBuilder.build(), null, null)
     }
 
     protected fun toggleMute(mute: Boolean) {

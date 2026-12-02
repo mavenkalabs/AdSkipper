@@ -1,5 +1,9 @@
 package com.mavenkalabs.adskipper
 
+import android.app.UiModeManager
+import android.content.Context
+import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.view.MenuItem
@@ -32,6 +36,23 @@ class SettingsActivity : AppCompatActivity() {
 
             // not available for old devices since the log capture needs permission request etc
             handleLogCapturePrefs()
+
+            // check for device specific features
+            handleTVSupportPrefs()
+        }
+
+        private fun handleTVSupportPrefs() {
+            val pm = requireContext().packageManager
+            val hasTvFeature = pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+                    pm.hasSystemFeature("com.google.android.tv")
+
+            val uiModeManager = requireContext().getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+            val isTvMode = uiModeManager?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+
+            if (!hasTvFeature && !isTvMode) {
+                val tvSupportPref = findPreference<Preference?>(getString(R.string.pref_key_settings_tv_support))
+                tvSupportPref?.isVisible = false
+            }
         }
 
         private fun handleLogCapturePrefs() {
