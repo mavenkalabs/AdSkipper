@@ -52,6 +52,9 @@ class SettingsActivity : AppCompatActivity() {
             if (!hasTvFeature && !isTvMode) {
                 val tvSupportPref = findPreference<Preference?>(getString(R.string.pref_key_settings_tv_support))
                 tvSupportPref?.isVisible = false
+
+                val experimentalCategory = findPreference<Preference?>(getString(R.string.pref_key_cat_experimental))
+                experimentalCategory?.isVisible = false
             }
         }
 
