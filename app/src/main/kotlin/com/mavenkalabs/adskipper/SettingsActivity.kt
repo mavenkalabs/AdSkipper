@@ -13,6 +13,7 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
 import com.mavenkalabs.adskipper.util.AppLog
+import com.mavenkalabs.adskipper.util.UiUtils
 
 class SettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,14 +43,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         private fun handleTVSupportPrefs() {
-            val pm = requireContext().packageManager
-            val hasTvFeature = pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
-                    pm.hasSystemFeature("com.google.android.tv")
-
-            val uiModeManager = requireContext().getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
-            val isTvMode = uiModeManager?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
-
-            if (!hasTvFeature && !isTvMode) {
+            if (!UiUtils.isTV(requireContext())) {
                 val tvSupportPref = findPreference<Preference?>(getString(R.string.pref_key_settings_tv_support))
                 tvSupportPref?.isVisible = false
 
