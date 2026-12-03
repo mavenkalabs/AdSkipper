@@ -5,6 +5,7 @@ import android.accessibilityservice.AccessibilityService.ScreenshotResult
 import android.accessibilityservice.AccessibilityService.TakeScreenshotCallback
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
@@ -14,6 +15,7 @@ import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.annotation.RequiresApi
+import androidx.core.graphics.createBitmap
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -27,11 +29,10 @@ class ScreenshottingHandler(service: AccessibilityService): EventHandler(
 ) {
     private val handler = Handler(Looper.getMainLooper())
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-    private val mutingKeywords = listOf("skip in", "send to")
+    private val mutingKeywords = listOf("skip in", "send to", "sponsored")
     private val clickExclusionKeywords = listOf("skip in")
     private val clickKeywords = listOf("skip", "next", "skip survey")
     private val isProcessingFrame = AtomicBoolean(false)
-    private val pollIntervalMsRef = MIN_POLL_INTERVAL_MS
     private var packageName: String? = null
     private var lastClickTS = 0L
     private val hasTouch = service.packageManager?.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)?:false
@@ -44,7 +45,7 @@ class ScreenshottingHandler(service: AccessibilityService): EventHandler(
                     captureAndScanRegion()
                 }
 
-                handler.postDelayed(this, pollIntervalMsRef)
+                handler.postDelayed(this, POLL_INTERVAL_MS)
             }
         }
     }
@@ -54,7 +55,7 @@ class ScreenshottingHandler(service: AccessibilityService): EventHandler(
         rootNode: AccessibilityNodeInfo
     ) {
         packageName = event.packageName?.toString()
-        handler.postDelayed(scanRunnable, pollIntervalMsRef)
+        handler.postDelayed(scanRunnable, POLL_INTERVAL_MS)
     }
 
     override fun close() {
@@ -90,24 +91,29 @@ class ScreenshottingHandler(service: AccessibilityService): EventHandler(
                     val width = fullSoftwareBitmap.width
                     val height = fullSoftwareBitmap.height
 
-                    val cropRect = Rect(
+                    val cropRectRight = Rect(
                         (width * 0.75f).toInt(),
                         (height * 0.80f).toInt(),
                         width,
                         height
                     )
 
-                    val croppedBitmap = Bitmap.createBitmap(
-                        fullSoftwareBitmap,
-                        cropRect.left,
-                        cropRect.top,
-                        cropRect.width(),
-                        cropRect.height()
+                    val cropRectLeft = Rect(
+                        0,
+                        (height * 0.80f).toInt(),
+                        (width * 0.25f).toInt(),
+                        height
+                    )
+
+                    val croppedBitmap = fullSoftwareBitmap.combineRegionsForOcr(
+                        listOf(cropRectLeft, cropRectRight)
                     )
                     // Immediately free the full-screen bitmap to keep memory low
                     fullSoftwareBitmap.recycle()
 
-                    runOcrOnCrop(croppedBitmap, cropRect)
+                    croppedBitmap?.let {
+                        runOcrOnCrop(croppedBitmap, cropRectLeft, cropRectRight)
+                    }
                 }
 
                 override fun onFailure(errorCode: Int) {
@@ -118,7 +124,7 @@ class ScreenshottingHandler(service: AccessibilityService): EventHandler(
         )
     }
 
-    private fun runOcrOnCrop(croppedBitmap: Bitmap, cropRect: Rect) {
+    private fun runOcrOnCrop(croppedBitmap: Bitmap, cropRectLeft: Rect, cropRectRight: Rect) {
         val image = InputImage.fromBitmap(croppedBitmap, 0)
         var abortProcessing = false
 
@@ -131,11 +137,23 @@ class ScreenshottingHandler(service: AccessibilityService): EventHandler(
                         val box = line.boundingBox ?: continue
 
                         if ((System.currentTimeMillis() - lastClickTS) > APP_CLICK_QUIET_INTERVAL
-                            && clickKeywords.any { text.contains(it) }
-                            && !clickExclusionKeywords.any { text.contains(it)}) {
+                            && clickKeywords.any { text.trim().startsWith(it) }
+                            && !clickExclusionKeywords.any { text.trim().startsWith(it)}) {
                             if (hasTouch) {
-                                val screenX = cropRect.left + box.centerX().toFloat()
-                                val screenY = cropRect.top + box.centerY().toFloat()
+                                val cropX = box.exactCenterX()
+                                val cropY = box.exactCenterY()
+
+                                var screenX : Float  //rect.left + box.centerX().toFloat()
+                                var screenY : Float //rect.top + box.centerY().toFloat()
+                                if (cropY > cropRectLeft.height()) {
+                                    // is inside left crop
+                                    screenX = cropRectLeft.left + cropX
+                                    screenY = cropRectLeft.top + cropY
+                                } else {
+                                    // is inside right crop
+                                    screenX = cropRectRight.left + cropX
+                                    screenY = cropRectRight.top + (cropY - cropRectLeft.height())
+                                }
 
                                 tapAt(screenX, screenY)
                             } else {
@@ -148,7 +166,7 @@ class ScreenshottingHandler(service: AccessibilityService): EventHandler(
                             lastClickTS = System.currentTimeMillis()
                             mute = false
                             abortProcessing = true
-                        } else if (!mute && mutingKeywords.any { text.contains(it)}) {
+                        } else if (!mute && mutingKeywords.any { text.trim().startsWith(it)}) {
                             Log.d(TAG, "Muting $text")
                             mute = true
                         }
@@ -169,10 +187,48 @@ class ScreenshottingHandler(service: AccessibilityService): EventHandler(
             }
     }
 
+    fun Bitmap.combineRegionsForOcr(
+        regions: List<Rect>,
+    ): Bitmap? {
+        // 1. Clamp regions to source bounds and filter out empty ones
+        val validRegions = regions.mapNotNull { rect ->
+            val safeLeft = rect.left.coerceIn(0, width)
+            val safeTop = rect.top.coerceIn(0, height)
+            val safeRight = rect.right.coerceIn(safeLeft, width)
+            val safeBottom = rect.bottom.coerceIn(safeTop, height)
+            if (safeRight > safeLeft && safeBottom > safeTop) {
+                Rect(safeLeft, safeTop, safeRight, safeBottom)
+            } else {
+                null
+            }
+        }
+
+        if (validRegions.isEmpty()) return null
+
+        // 2. Calculate total dimensions for the combined bitmap
+        val totalWidth = validRegions.maxOf { it.width() }
+        val totalHeight = validRegions.sumOf { it.height() }
+
+        // 3. Create the destination bitmap and fill with a solid background
+        val combinedBitmap = createBitmap(totalWidth, totalHeight)
+        val canvas = Canvas(combinedBitmap)
+
+        // 4. Draw each source region directly onto the combined canvas
+        var currentY = 0
+        val destRect = Rect()
+
+        for (srcRect in validRegions) {
+            destRect.set(0, currentY, srcRect.width(), currentY + srcRect.height())
+            canvas.drawBitmap(this, srcRect, destRect, null)
+            currentY += srcRect.height()
+        }
+
+        return combinedBitmap
+    }
+
     companion object {
         private val TAG: String = ScreenshottingHandler::class.java.getName()
-        private const val MIN_POLL_INTERVAL_MS = 1200L    // 1.2 seconds
-        private const val APP_CLICK_QUIET_INTERVAL = 2000L // 2 seconds
-        //private const val MAX_POLL_INTERVAL_MS = 300000L  // 5 minutes
+        private const val POLL_INTERVAL_MS = 1200L    // 1.2 seconds
+        private const val APP_CLICK_QUIET_INTERVAL = 3000L // 3 seconds
     }
 }
