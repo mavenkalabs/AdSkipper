@@ -18,6 +18,9 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.mavenkalabs.adskipper.handler.EventHandler
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
+import java.util.concurrent.atomic.AtomicBoolean
 
 class ScreenshottingHandler(service: AccessibilityService): EventHandler(
     service,
@@ -25,24 +28,23 @@ class ScreenshottingHandler(service: AccessibilityService): EventHandler(
     private val handler = Handler(Looper.getMainLooper())
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     private val mutingKeywords = listOf("skip in", "send to")
-
     private val clickExclusionKeywords = listOf("skip in")
-
     private val clickKeywords = listOf("skip", "next", "skip survey")
-    private var isProcessingFrame = false
-    private val pollIntervalMs = 1200L
+    private val isProcessingFrame = AtomicBoolean(false)
+    private val pollIntervalMsRef = MIN_POLL_INTERVAL_MS
     private var packageName: String? = null
-
+    private var lastClickTS = 0L
     private val hasTouch = service.packageManager?.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)?:false
 
     private val scanRunnable = object : Runnable {
         override fun run() {
             if (service.rootInActiveWindow.packageName == packageName) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !isProcessingFrame) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                    isProcessingFrame.compareAndSet(false,true)) {
                     captureAndScanRegion()
                 }
 
-                handler.postDelayed(this, pollIntervalMs)
+                handler.postDelayed(this, pollIntervalMsRef)
             }
         }
     }
@@ -52,7 +54,7 @@ class ScreenshottingHandler(service: AccessibilityService): EventHandler(
         rootNode: AccessibilityNodeInfo
     ) {
         packageName = event.packageName?.toString()
-        handler.postDelayed(scanRunnable, pollIntervalMs)
+        handler.postDelayed(scanRunnable, pollIntervalMsRef)
     }
 
     override fun close() {
@@ -64,11 +66,9 @@ class ScreenshottingHandler(service: AccessibilityService): EventHandler(
 
     @RequiresApi(Build.VERSION_CODES.R)
     private fun captureAndScanRegion() {
-        isProcessingFrame = true
-
         service.takeScreenshot(
             Display.DEFAULT_DISPLAY,
-            service.mainExecutor,
+            Dispatchers.Default.asExecutor(),
             object : TakeScreenshotCallback {
                 override fun onSuccess(screenshot: ScreenshotResult) {
                     val hardwareBuffer = screenshot.hardwareBuffer
@@ -79,7 +79,7 @@ class ScreenshottingHandler(service: AccessibilityService): EventHandler(
                     hardwareBuffer.close()
 
                     if (hardwareBitmap == null) {
-                        isProcessingFrame = false
+                        isProcessingFrame.set(false)
                         return
                     }
 
@@ -112,7 +112,7 @@ class ScreenshottingHandler(service: AccessibilityService): EventHandler(
 
                 override fun onFailure(errorCode: Int) {
                     Log.w(TAG, "Screenshot failed with code: $errorCode")
-                    isProcessingFrame = false
+                    isProcessingFrame.set(false)
                 }
             }
         )
@@ -120,6 +120,7 @@ class ScreenshottingHandler(service: AccessibilityService): EventHandler(
 
     private fun runOcrOnCrop(croppedBitmap: Bitmap, cropRect: Rect) {
         val image = InputImage.fromBitmap(croppedBitmap, 0)
+        var abortProcessing = false
 
         recognizer.process(image)
             .addOnSuccessListener { visionText ->
@@ -129,32 +130,32 @@ class ScreenshottingHandler(service: AccessibilityService): EventHandler(
                         val text = line.text.trim().lowercase()
                         val box = line.boundingBox ?: continue
 
-                        if (clickKeywords.any { text.contains(it) } && !clickExclusionKeywords.any { text.contains(it)}) {
-                            Log.d(TAG, "click keyword found $text")
+                        if ((System.currentTimeMillis() - lastClickTS) > APP_CLICK_QUIET_INTERVAL
+                            && clickKeywords.any { text.contains(it) }
+                            && !clickExclusionKeywords.any { text.contains(it)}) {
                             if (hasTouch) {
                                 val screenX = cropRect.left + box.centerX().toFloat()
                                 val screenY = cropRect.top + box.centerY().toFloat()
 
-                                Log.d(TAG, "Touch available - tapped at ($screenX, $screenY)")
                                 tapAt(screenX, screenY)
-                                break
                             } else {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    Log.d(TAG, "Touch unavailable - using D-Pad")
-
                                     service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DPAD_CENTER)
                                 }
                             }
 
+                            Log.d(TAG, "clicked $text")
+                            lastClickTS = System.currentTimeMillis()
                             mute = false
-                            break
-                        } else if (mutingKeywords.any { text.contains(it)}) {
-                            Log.d(TAG, "Muting keyword found $text")
-
+                            abortProcessing = true
+                        } else if (!mute && mutingKeywords.any { text.contains(it)}) {
+                            Log.d(TAG, "Muting $text")
                             mute = true
-                            break
                         }
+
+                        if (abortProcessing) break
                     }
+                    if (abortProcessing) break
                 }
 
                 toggleMute(mute)
@@ -164,11 +165,14 @@ class ScreenshottingHandler(service: AccessibilityService): EventHandler(
             }
             .addOnCompleteListener {
                 croppedBitmap.recycle()
-                isProcessingFrame = false
+                isProcessingFrame.set(false)
             }
     }
 
     companion object {
         private val TAG: String = ScreenshottingHandler::class.java.getName()
+        private const val MIN_POLL_INTERVAL_MS = 1200L    // 1.2 seconds
+        private const val APP_CLICK_QUIET_INTERVAL = 2000L // 2 seconds
+        //private const val MAX_POLL_INTERVAL_MS = 300000L  // 5 minutes
     }
 }
