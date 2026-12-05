@@ -1,11 +1,17 @@
 package com.mavenkalabs.adskipper.engage
 
 import android.content.Context
+import android.os.Bundle
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
+import com.google.firebase.analytics.FirebaseAnalytics
 import com.mavenkalabs.adskipper.R
 import java.util.concurrent.atomic.AtomicReference
+
+enum class ExperimentalFeature {
+    TV_SUPPORT
+}
 
 object UsageDataManager {
     private val contextRef = AtomicReference<Context?>(null)
@@ -77,6 +83,32 @@ object UsageDataManager {
         save()
 
         return newVal
+    }
+
+    fun logExperimentalFeatureUsage(feature: ExperimentalFeature, isEnabled: Boolean) {
+        val featureName = "${ExperimentalFeature::class.java.name.lowercase()}_${feature.name.lowercase()}"
+        val context = contextRef.get()
+        context?.let {
+            val analytics = FirebaseAnalytics.getInstance(it)
+            if (isEnabled) {
+                // Enable collection BEFORE logging so the opt-in event is captured
+                analytics.setAnalyticsCollectionEnabled(true)
+                analytics.setUserProperty(
+                    featureName, "true")
+                analytics.logEvent("${featureName}_toggled", Bundle().apply {
+                    putLong("enabled", 1L)
+                    putString("source", "in_app_toggle")
+                })
+            } else {
+                analytics.setUserProperty(
+                    featureName, "false")
+                analytics.logEvent("${featureName}_toggled", Bundle().apply {
+                    putLong("enabled", 0L)
+                    putString("source", "in_app_toggle")
+                })
+                analytics.setAnalyticsCollectionEnabled(false)
+            }
+        }
     }
 
     private fun save() {

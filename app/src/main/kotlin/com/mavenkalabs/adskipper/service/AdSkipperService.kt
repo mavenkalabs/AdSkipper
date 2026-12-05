@@ -23,6 +23,7 @@ import com.mavenkalabs.adskipper.util.AppLog
 import com.mavenkalabs.adskipper.util.ServiceFactory
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.time.Duration.Companion.days
 
 @SuppressLint("AccessibilityPolicy")
 class AdSkipperService : AccessibilityService() {
@@ -70,11 +71,12 @@ class AdSkipperService : AccessibilityService() {
         if (prefs.getBoolean(getString(R.string.pref_key_enable_logging), false)) AppLog.enable() else AppLog.disable()
         prefs.registerOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener { p: SharedPreferences?, key: String? ->
             if (key == getString(R.string.pref_key_settings_tv_support)) {
-                 if (p!!.getBoolean(key, false)) {
-                     eventHandlers["com.google.android.youtube.tv"] = listOf(ScreenshottingHandler(this@AdSkipperService))
-                 } else {
-                     eventHandlers.remove("com.google.android.youtube.tv")
-                 }
+                val lastEnabled = prefs.getLong(getString(R.string.pref_key_experimental_tv_support_enabled_on), 0)
+                if (p!!.getBoolean(key, false) && (lastEnabled + 60.days.inWholeMilliseconds) > System.currentTimeMillis()) {
+                    eventHandlers["com.google.android.youtube.tv"] = listOf(ScreenshottingHandler(this@AdSkipperService))
+                } else {
+                    eventHandlers.remove("com.google.android.youtube.tv")
+                }
             }
         }.also { prefChangeListener = AtomicReference(it) })
 
@@ -134,7 +136,8 @@ class AdSkipperService : AccessibilityService() {
                 ),
             ))
 
-            if (prefs.getBoolean(getString(R.string.pref_key_settings_tv_support), false))
+            if (prefs.getBoolean(getString(R.string.pref_key_settings_tv_support), false) &&
+                (prefs.getLong(getString(R.string.pref_key_experimental_tv_support_enabled_on), 0) + 60.days.inWholeMilliseconds) > System.currentTimeMillis())
                 put("com.google.android.youtube.tv", listOf(ScreenshottingHandler(this@AdSkipperService))
             )
         }.toMutableMap()

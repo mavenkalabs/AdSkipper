@@ -136,7 +136,15 @@ class ScreenshottingHandler(service: AccessibilityService): EventHandler(
                         val text = line.text.trim().lowercase()
                         val box = line.boundingBox ?: continue
 
+                        if (!mute &&
+                            mutingKeywords.any { text.trim().startsWith(it)} &&
+                            (System.currentTimeMillis() - lastClickTS) > APP_CLICK_QUIET_INTERVAL) {
+                            Log.d(TAG, "Muting $text")
+                            mute = true
+                        }
+
                         if ((System.currentTimeMillis() - lastClickTS) > APP_CLICK_QUIET_INTERVAL
+                            && mute
                             && clickKeywords.any { text.trim().startsWith(it) }
                             && !clickExclusionKeywords.any { text.trim().startsWith(it)}) {
                             if (hasTouch) {
@@ -166,9 +174,6 @@ class ScreenshottingHandler(service: AccessibilityService): EventHandler(
                             lastClickTS = System.currentTimeMillis()
                             mute = false
                             abortProcessing = true
-                        } else if (!mute && mutingKeywords.any { text.trim().startsWith(it)}) {
-                            Log.d(TAG, "Muting $text")
-                            mute = true
                         }
 
                         if (abortProcessing) break
@@ -186,6 +191,7 @@ class ScreenshottingHandler(service: AccessibilityService): EventHandler(
                 isProcessingFrame.set(false)
             }
     }
+
 
     fun Bitmap.combineRegionsForOcr(
         regions: List<Rect>,

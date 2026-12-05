@@ -2,6 +2,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
+    id("com.google.gms.google-services")
 }
 
 android {
@@ -73,8 +74,10 @@ dependencies {
     implementation("androidx.preference:preference:1.2.1")
     implementation("androidx.fragment:fragment:1.9.1")
     implementation("androidx.core:core-ktx:1.19.1")
-    implementation("com.revenuecat.purchases:purchases:11.4.3")
+    implementation("com.revenuecat.purchases:purchases:11.7.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation(platform("com.google.firebase:firebase-bom:34.19.0"))
+    implementation("com.google.firebase:firebase-analytics")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20260814")
@@ -98,7 +101,7 @@ dependencies {
 val mockitoAgent = configurations.create("mockitoAgent")
 
 dependencies {
-    testImplementation("org.mockito:mockito-core:5.24.0")
+    testImplementation("org.mockito:mockito-core:5.25.0")
     mockitoAgent("org.mockito:mockito-core:5.14.2") { isTransitive = false }
 }
 

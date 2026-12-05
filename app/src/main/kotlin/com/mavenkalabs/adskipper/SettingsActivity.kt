@@ -2,12 +2,17 @@ package com.mavenkalabs.adskipper
 
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.MenuItem
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.edit
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.PreferenceManager
 import androidx.preference.SwitchPreferenceCompat
+import com.mavenkalabs.adskipper.engage.ExperimentalFeature
+import com.mavenkalabs.adskipper.engage.UsageDataManager
 import com.mavenkalabs.adskipper.util.AppLog
 import com.mavenkalabs.adskipper.util.UiUtils
 
@@ -39,12 +44,32 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         private fun handleTVSupportPrefs() {
+            val tvSupportPref = findPreference<Preference?>(getString(R.string.pref_key_settings_tv_support))
+            val experimentalCategory = findPreference<Preference?>(getString(R.string.pref_key_cat_experimental))
             if (!UiUtils.isTV(requireContext())) {
-                val tvSupportPref = findPreference<Preference?>(getString(R.string.pref_key_settings_tv_support))
                 tvSupportPref?.isVisible = false
-
-                val experimentalCategory = findPreference<Preference?>(getString(R.string.pref_key_cat_experimental))
                 experimentalCategory?.isVisible = false
+            } else {
+                tvSupportPref?.onPreferenceChangeListener =
+                    Preference.OnPreferenceChangeListener { _, newValue ->
+                        val isChecked = newValue as Boolean
+                        UsageDataManager.init(requireContext())
+                        UsageDataManager.logExperimentalFeatureUsage(ExperimentalFeature.TV_SUPPORT, isChecked)
+
+                        val prefs =  PreferenceManager.getDefaultSharedPreferences(requireContext())
+                        val lastEnabledOnKey = getString(R.string.pref_key_experimental_tv_support_enabled_on)
+                        val lastEnabledOn = prefs.getLong(lastEnabledOnKey, 0L)
+
+                        if (isChecked && lastEnabledOn == 0L) {
+                            prefs.edit {
+                                putLong(lastEnabledOnKey, System.currentTimeMillis())
+                                Log.d("ScreenshottingHandler", "Last enabled on inserted now")
+                            }
+                        }
+
+                        true
+                    }
+
             }
         }
 
