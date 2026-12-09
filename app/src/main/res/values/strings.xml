@@ -26,7 +26,8 @@
     <string name="msg_dump_logs_success">Logs saved to Downloads</string>
     <string name="title_category_general">General</string>
     <string name="title_category_experimental">Experimental features</string>
-    <string name="label_tv_support_desc">By enabling this feature, you agree to share anonymous metrics for this experiment.</string>
+    <string name="title_category_experimental_desc">By enabling, you agree to share anonymous metrics.</string>
+    <string name="label_tv_support_desc">Android TV support (English only)</string>
     <string name="label_tv_support">Enable for Android TV</string>
 
     <!-- Strings used in main activity -->
@@ -55,4 +56,18 @@
     <string name="msg_notifications_rationale">For weekly stats and verification of app health</string>
     <string name="label_request_notifications">Enable notifications</string>
 
+    <!-- screenshot scanning related -->
+    <string-array name="labels_muting_keywords">
+        <item>skip in</item>
+        <item>send to</item>
+        <item>sponsored</item>
+    </string-array>
+    <string-array name="labels_click_exclusion_keywords">
+        <item>skip in</item>
+    </string-array>
+    <string-array name="labels_click_keywords">
+        <item>skip</item>
+        <item>next</item>
+        <item>skip survey</item>
+    </string-array>
 </resources>

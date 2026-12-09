@@ -19,6 +19,7 @@ import androidx.core.graphics.createBitmap
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.mavenkalabs.adskipper.R
 import com.mavenkalabs.adskipper.handler.EventHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
@@ -29,14 +30,13 @@ class ScreenshottingHandler(service: AccessibilityService): EventHandler(
 ) {
     private val handler = Handler(Looper.getMainLooper())
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-    private val mutingKeywords = listOf("skip in", "send to", "sponsored")
-    private val clickExclusionKeywords = listOf("skip in")
-    private val clickKeywords = listOf("skip", "next", "skip survey")
+    private val mutingKeywords = listOf(*service.resources.getStringArray(R.array.labels_muting_keywords))
+    private val clickExclusionKeywords = listOf(*service.resources.getStringArray(R.array.labels_click_exclusion_keywords))
+    private val clickKeywords = listOf(*service.resources.getStringArray(R.array.labels_click_keywords))
     private val isProcessingFrame = AtomicBoolean(false)
     private var packageName: String? = null
     private var lastClickTS = 0L
     private val hasTouch = service.packageManager?.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)?:false
-
     private val scanRunnable = object : Runnable {
         override fun run() {
             if (service.rootInActiveWindow.packageName == packageName) {
