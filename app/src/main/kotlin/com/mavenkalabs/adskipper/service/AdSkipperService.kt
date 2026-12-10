@@ -2,9 +2,11 @@ package com.mavenkalabs.adskipper.service
 
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
+import android.os.UserManager
 import android.view.accessibility.AccessibilityEvent
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
@@ -169,11 +171,14 @@ class AdSkipperService : AccessibilityService() {
             .setInitialDelay(SUMMARY_NOTIF_INTERVAL, TimeUnit.DAYS)
             .build()
 
-        ServiceFactory.getWorkManager(this).enqueueUniquePeriodicWork(
-            SUMMARY_WORK_NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
-            workRequest
-        )
+        val userManager = this.getSystemService(Context.USER_SERVICE) as UserManager?
+        if (userManager?.isUserUnlocked?:false) {
+            ServiceFactory.getWorkManager(this).enqueueUniquePeriodicWork(
+                SUMMARY_WORK_NAME,
+                ExistingPeriodicWorkPolicy.KEEP,
+                workRequest
+            )
+        }
     }
 
     companion object {
