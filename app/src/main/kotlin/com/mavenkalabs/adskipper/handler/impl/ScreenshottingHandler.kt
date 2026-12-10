@@ -55,7 +55,7 @@ class ScreenshottingHandler(service: AccessibilityService): EventHandler(
         rootNode: AccessibilityNodeInfo
     ) {
         packageName = event.packageName?.toString()
-        handler.postDelayed(scanRunnable, POLL_INTERVAL_MS)
+        handler.post(scanRunnable)
     }
 
     override fun close() {
@@ -123,65 +123,74 @@ class ScreenshottingHandler(service: AccessibilityService): EventHandler(
             }
         )
     }
-
     private fun runOcrOnCrop(croppedBitmap: Bitmap, cropRectLeft: Rect, cropRectRight: Rect) {
         val image = InputImage.fromBitmap(croppedBitmap, 0)
-        var abortProcessing = false
 
         recognizer.process(image)
             .addOnSuccessListener { visionText ->
                 var mute = false
+                var abortProcessing = false
+
+                // check for muting first
                 for (block in visionText.textBlocks) {
                     for (line in block.lines) {
                         val text = line.text.trim().lowercase()
-                        val box = line.boundingBox ?: continue
 
-                        if (!mute &&
-                            mutingKeywords.any { text.trim().startsWith(it)} &&
-                            (System.currentTimeMillis() - lastClickTS) > APP_CLICK_QUIET_INTERVAL) {
+                        if (mutingKeywords.any { text.trim().startsWith(it) }) {
                             Log.d(TAG, "Muting $text")
                             mute = true
-                        }
-
-                        if ((System.currentTimeMillis() - lastClickTS) > APP_CLICK_QUIET_INTERVAL
-                            && mute
-                            && clickKeywords.any { text.trim().startsWith(it) }
-                            && !clickExclusionKeywords.any { text.trim().startsWith(it)}) {
-                            if (hasTouch) {
-                                val cropX = box.exactCenterX()
-                                val cropY = box.exactCenterY()
-
-                                var screenX : Float  //rect.left + box.centerX().toFloat()
-                                var screenY : Float //rect.top + box.centerY().toFloat()
-                                if (cropY > cropRectLeft.height()) {
-                                    // is inside left crop
-                                    screenX = cropRectLeft.left + cropX
-                                    screenY = cropRectLeft.top + cropY
-                                } else {
-                                    // is inside right crop
-                                    screenX = cropRectRight.left + cropX
-                                    screenY = cropRectRight.top + (cropY - cropRectLeft.height())
-                                }
-
-                                tapAt(screenX, screenY)
-                            } else {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DPAD_CENTER)
-                                }
-                            }
-
-                            Log.d(TAG, "clicked $text")
-                            lastClickTS = System.currentTimeMillis()
-                            mute = false
                             abortProcessing = true
+                            break
                         }
-
-                        if (abortProcessing) break
                     }
+
                     if (abortProcessing) break
                 }
 
                 toggleMute(mute)
+                abortProcessing = false
+
+                if (mute) {
+                    for (block in visionText.textBlocks) {
+                        for (line in block.lines) {
+                            val text = line.text.trim().lowercase()
+                            val box = line.boundingBox ?: continue
+
+                            if ((System.currentTimeMillis() - lastClickTS) > APP_CLICK_QUIET_INTERVAL
+                                && !clickExclusionKeywords.any { text.trim().startsWith(it) }
+                                && clickKeywords.any { text.trim().startsWith(it) }) {
+                                if (hasTouch) {
+                                    val cropX = box.exactCenterX()
+                                    val cropY = box.exactCenterY()
+
+                                    var screenX : Float
+                                    var screenY : Float
+                                    if (cropY > cropRectLeft.height()) {
+                                        // is inside left crop
+                                        screenX = cropRectLeft.left + cropX
+                                        screenY = cropRectLeft.top + cropY
+                                    } else {
+                                        // is inside right crop
+                                        screenX = cropRectRight.left + cropX
+                                        screenY = cropRectRight.top + (cropY - cropRectLeft.height())
+                                    }
+
+                                    tapAt(screenX, screenY)
+                                } else {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DPAD_CENTER)
+                                    }
+                                }
+
+                                Log.d(TAG, "clicked $text")
+                                lastClickTS = System.currentTimeMillis()
+                                abortProcessing = true
+                                break
+                            }
+                        }
+                        if (abortProcessing) break
+                    }
+                }
             }
             .addOnFailureListener { e ->
                 Log.e(TAG, "OCR error: ${e.message}")
