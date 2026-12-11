@@ -52,7 +52,10 @@
                 app:layout_constraintTop_toTopOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:cornerRadius="4dp"
-                />
+                >
+                <requestFocus/>
+            </com.google.android.material.button.MaterialButton>
+
             <Space
                 android:layout_width="16dp"
                 android:layout_height="0dp"

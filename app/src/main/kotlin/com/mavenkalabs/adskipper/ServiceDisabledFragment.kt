@@ -6,11 +6,13 @@ import android.provider.Settings
 import android.provider.Settings.SettingNotFoundException
 import android.view.View
 import android.widget.Button
+import android.widget.Toast
 import androidx.core.content.edit
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.NavHostFragment
 import androidx.preference.PreferenceManager
 import com.mavenkalabs.adskipper.service.AdSkipperService
+import com.mavenkalabs.adskipper.util.UiUtils
 import java.util.Arrays
 
 class ServiceDisabledFragment : Fragment(R.layout.fragment_service_disabled) {
@@ -38,6 +40,15 @@ class ServiceDisabledFragment : Fragment(R.layout.fragment_service_disabled) {
 
             val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
             startActivity(intent)
+
+            if (UiUtils.isTV(requireContext())) {
+                val serviceName = requireContext().getString(R.string.app_name)
+                Toast.makeText(
+                    context,
+                    "Scroll down to Services → Select $serviceName → Turn On",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
 
         buttonDisagree?.setOnClickListener { _: View? -> requireActivity().finishAndRemoveTask() }

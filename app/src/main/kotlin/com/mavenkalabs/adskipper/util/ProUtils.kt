@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import androidx.core.net.toUri
+import com.mavenkalabs.adskipper.R
 import com.revenuecat.purchases.LogLevel
 import com.revenuecat.purchases.PurchaseParams
 import com.revenuecat.purchases.Purchases
@@ -17,11 +18,12 @@ import com.revenuecat.purchases.models.StoreProduct
 
 class ProUtils private constructor() {
     companion object {
-        private const val REVCAT_API_KEY = "goog_ycweEQBgTzAUEvLkxXeHaUmXILc"
-
         fun initPurchases(context: Context) {
             Purchases.logLevel = LogLevel.DEBUG
-            Purchases.configure(PurchasesConfiguration.Builder(context, REVCAT_API_KEY)
+
+            // get it from build config in app/build.gradle.kts
+            val key = context.getString(R.string.revcat_key)
+            Purchases.configure(PurchasesConfiguration.Builder(context, key)
                 .build())
         }
 

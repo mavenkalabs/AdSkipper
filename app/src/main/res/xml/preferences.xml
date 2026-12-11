@@ -22,4 +22,15 @@
             android:title="@string/label_dump_logs"
             android:summary="@string/label_dump_logs_desc" />
     </PreferenceCategory>
+    <PreferenceCategory android:title="@string/title_category_experimental"
+        android:summary="@string/title_category_experimental_desc"
+        app:key="@string/pref_key_cat_experimental"
+        app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            app:key="@string/pref_key_settings_tv_support"
+            app:iconSpaceReserved="false"
+            app:title="@string/label_tv_support"
+            app:summary="@string/label_tv_support_desc"
+            app:defaultValue="false" />
+    </PreferenceCategory>
 </PreferenceScreen>

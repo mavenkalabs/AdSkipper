@@ -2,6 +2,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
+    id("com.google.gms.google-services")
 }
 
 android {
@@ -13,8 +14,8 @@ android {
         applicationId = "com.mavenkalabs.adskipper"
         minSdk = 24
         targetSdk = 37
-        versionCode = 27
-        versionName = "1.0.27"
+        versionCode = 29
+        versionName = "1.0.29"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -31,6 +32,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            resValue("string", "revcat_key", "test_gYbxHvTUKhmJljLcCpYfPGzvWSR")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -38,6 +42,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            resValue("string", "revcat_key", "goog_ycweEQBgTzAUEvLkxXeHaUmXILc")
         }
     }
     compileOptions {
@@ -46,6 +51,7 @@ android {
     }
     buildFeatures {
         viewBinding = true
+        resValues = true
     }
 }
 
@@ -68,34 +74,34 @@ dependencies {
     implementation("androidx.preference:preference:1.2.1")
     implementation("androidx.fragment:fragment:1.9.1")
     implementation("androidx.core:core-ktx:1.19.1")
-    implementation("com.revenuecat.purchases:purchases:11.3.0")
+    implementation("com.revenuecat.purchases:purchases:11.7.0")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation(platform("com.google.firebase:firebase-bom:34.19.0"))
+    implementation("com.google.firebase:firebase-analytics")
+
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20260814")
-    // Core library
-    androidTestImplementation("androidx.test:core:1.7.0")
-
-    // AndroidJUnitRunner and JUnit Rules
-    androidTestImplementation("androidx.test:runner:1.7.0")
-    androidTestImplementation("androidx.test:rules:1.7.0")
-    androidTestUtil("androidx.test:orchestrator:1.6.1")
-
-    // Assertions
-    androidTestImplementation("androidx.test.ext:junit:1.3.0")
-    androidTestImplementation("androidx.test.ext:truth:1.7.0")
-
-    // uiautomator
-    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.4.1")
-
     testImplementation(kotlin("test"))
     testImplementation("org.mockito.kotlin:mockito-kotlin:6.4.0")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 
+    // Core library
+    androidTestImplementation("androidx.test:core:1.7.0")
+    // AndroidJUnitRunner and JUnit Rules
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test:rules:1.7.0")
+    androidTestUtil("androidx.test:orchestrator:1.6.1")
+    // Assertions
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test.ext:truth:1.7.0")
+    // uiautomator
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.4.1")
 }
 
 val mockitoAgent = configurations.create("mockitoAgent")
 
 dependencies {
-    testImplementation("org.mockito:mockito-core:5.24.0")
+    testImplementation("org.mockito:mockito-core:5.25.0")
     mockitoAgent("org.mockito:mockito-core:5.14.2") { isTransitive = false }
 }
 
@@ -103,4 +109,42 @@ tasks.withType<Test>().configureEach {
     jvmArgumentProviders.add(CommandLineArgumentProvider {
         listOf("-javaagent:${mockitoAgent.asPath}")
     })
+}
+val createDummyGoogleServices = tasks.register("createDummyGoogleServices") {
+    description = "Create dummy google services json if missing"
+    val targetFile = file("google-services.json")
+    onlyIf { !targetFile.exists() }
+    doLast {
+        println("google-services.json not found. Generating dummy file...")
+        targetFile.writeText(
+            """
+            {
+              "project_info": {
+                "project_number": "000000000000",
+                "project_id": "dummy-project-id"
+              },
+              "client": [
+                {
+                  "client_info": {
+                    "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+                    "android_client_info": {
+                      "package_name": "com.mavenkalabs.adskipper"
+                    }
+                  },
+                  "api_key": [
+                    {
+                      "current_key": "AIzaSyDummyKeyForCIBuildOnly000000000"
+                    }
+                  ]
+                }
+              ],
+              "configuration_version": "1"
+            }
+            """.trimIndent()
+        )
+    }
+}
+
+tasks.named("preBuild") {
+    dependsOn(createDummyGoogleServices)
 }

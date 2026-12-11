@@ -8,6 +8,9 @@
     <string name="pref_key_dump_logs" translatable="false">dump_logs</string>
     <string name="pref_key_usage_data" translatable="false">usage_data</string>
     <string name="pref_key_settings_nav_ts" translatable="false">settings_nav_ts</string>
+    <string name="pref_key_settings_tv_support" translatable="false">tv_support</string>
+    <string name="pref_key_cat_experimental" translatable="false">experimental_category</string>
+    <string name="pref_key_experimental_tv_support_enabled_on" translatable="false">tv_support_enabled_on</string>
 
     <!-- Strings used commonly -->
     <string name="go_to_a11y_settings">Accessibility Settings</string>
@@ -22,6 +25,10 @@
     <string name="label_dump_logs_desc">Saves debug logs to Downloads</string>
     <string name="msg_dump_logs_success">Logs saved to Downloads</string>
     <string name="title_category_general">General</string>
+    <string name="title_category_experimental">Experimental features</string>
+    <string name="title_category_experimental_desc">By enabling, you agree to share anonymous metrics.</string>
+    <string name="label_tv_support_desc">Android TV support (English only)</string>
+    <string name="label_tv_support">Enable for Android TV</string>
 
     <!-- Strings used in main activity -->
     <string name="label_a11y_service_disabled">Ad Skipper is an app that automates clicking the Skip Ads button that appears in certain video apps.\n\nIt uses Accessibility features to scan window content, detect the Skip Ads button and then click on the Skip Ads button on your behalf.\n\nAd Skipper does not use or share any of your personal information or data.\n \nClick on Agree to continue and enable the service in Accessibility Settings.</string>
@@ -49,4 +56,18 @@
     <string name="msg_notifications_rationale">For weekly stats and verification of app health</string>
     <string name="label_request_notifications">Enable notifications</string>
 
+    <!-- screenshot scanning related -->
+    <string-array name="labels_muting_keywords">
+        <item>sponsored</item>
+        <item>send to</item>
+        <item>skip in</item>
+    </string-array>
+    <string-array name="labels_click_exclusion_keywords">
+        <item>skip in</item>
+    </string-array>
+    <string-array name="labels_click_keywords">
+        <item>skip</item>
+        <item>next</item>
+        <item>skip survey</item>
+    </string-array>
 </resources>
