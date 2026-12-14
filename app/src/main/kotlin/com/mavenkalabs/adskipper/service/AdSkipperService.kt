@@ -2,12 +2,15 @@ package com.mavenkalabs.adskipper.service
 
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import android.os.UserManager
 import android.view.accessibility.AccessibilityEvent
+import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -24,6 +27,7 @@ import com.mavenkalabs.adskipper.rules.RulesParser
 import com.mavenkalabs.adskipper.util.AppLog
 import com.mavenkalabs.adskipper.util.ServiceFactory
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.days
 
@@ -32,6 +36,17 @@ class AdSkipperService : AccessibilityService() {
     private lateinit var eventHandlers : MutableMap<String, List<EventHandler>>
 
     private lateinit var prefChangeListener : AtomicReference<OnSharedPreferenceChangeListener>
+
+    private val hasPendingWork = AtomicBoolean(false)
+    private var isUnlockReceiverRegistered = false
+
+    private val unlockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_USER_UNLOCKED) {
+                flushPendingWork()
+            }
+        }
+    }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val eventPkgName =
@@ -64,9 +79,43 @@ class AdSkipperService : AccessibilityService() {
     }
 
 
+    private fun flushPendingWork() {
+        if (isUserUnlocked() && hasPendingWork.compareAndSet(true, false)) {
+            scheduleWeeklySummary()
+        }
+    }
+
+    private fun isUserUnlocked(): Boolean {
+        val userManager = getSystemService(USER_SERVICE) as? UserManager
+        return userManager?.isUserUnlocked == true
+    }
+
+    private fun registerUnlockReceiver() {
+        if (isUnlockReceiverRegistered) return
+        val filter = IntentFilter(Intent.ACTION_USER_UNLOCKED)
+        ContextCompat.registerReceiver(
+            this,
+            unlockReceiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        isUnlockReceiverRegistered = true
+    }
+
+    override fun onDestroy() {
+        if (isUnlockReceiverRegistered) {
+            unregisterReceiver(unlockReceiver)
+            isUnlockReceiverRegistered = false
+        }
+        super.onDestroy()
+    }
+
     public override fun onServiceConnected() {
+        super.onServiceConnected()
+
         UsageDataManager.init(applicationContext)
 
+        registerUnlockReceiver()
         scheduleWeeklySummary()
 
         val prefs = PreferenceManager.getDefaultSharedPreferences(applicationContext)
@@ -164,6 +213,12 @@ class AdSkipperService : AccessibilityService() {
     }
 
     private fun scheduleWeeklySummary() {
+        if (!isUserUnlocked()) {
+            hasPendingWork.set(true)
+            return
+        }
+
+        hasPendingWork.set(false)
         val workRequest = PeriodicWorkRequestBuilder<StatsSummaryWorker>(
             repeatInterval = SUMMARY_NOTIF_INTERVAL,
             repeatIntervalTimeUnit = TimeUnit.DAYS
@@ -171,14 +226,11 @@ class AdSkipperService : AccessibilityService() {
             .setInitialDelay(SUMMARY_NOTIF_INTERVAL, TimeUnit.DAYS)
             .build()
 
-        val userManager = this.getSystemService(Context.USER_SERVICE) as UserManager?
-        if (userManager?.isUserUnlocked?:false) {
-            ServiceFactory.getWorkManager(this).enqueueUniquePeriodicWork(
-                SUMMARY_WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
-                workRequest
-            )
-        }
+        ServiceFactory.getWorkManager(applicationContext).enqueueUniquePeriodicWork(
+            SUMMARY_WORK_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            workRequest
+        )
     }
 
     companion object {

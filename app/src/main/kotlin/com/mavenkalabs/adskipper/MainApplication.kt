@@ -1,12 +1,13 @@
 package com.mavenkalabs.adskipper
 
 import android.app.Application
+import androidx.work.Configuration
 import androidx.preference.PreferenceManager
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.mavenkalabs.adskipper.util.ProUtils.Companion.initPurchases
 
 
-class MainApplication: Application() {
+class MainApplication: Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
 
@@ -17,4 +18,9 @@ class MainApplication: Application() {
 
         initPurchases(this)
     }
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder()
+            .setMinimumLoggingLevel(android.util.Log.INFO)
+            .build()
 }
