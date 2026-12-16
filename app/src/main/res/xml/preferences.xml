@@ -32,5 +32,11 @@
             app:title="@string/label_tv_support"
             app:summary="@string/label_tv_support_desc"
             app:defaultValue="false" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="@string/pref_key_pro_enable_voice"
+            app:iconSpaceReserved="false"
+            android:title="@string/label_voice"
+            android:summary="@string/label_voice_desc"/>
     </PreferenceCategory>
 </PreferenceScreen>

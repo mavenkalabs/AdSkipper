@@ -1,20 +1,36 @@
 package com.mavenkalabs.adskipper
 
+import android.Manifest
+import android.app.StatusBarManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.MenuItem
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.core.content.ContextCompat
 import androidx.preference.Preference
+import androidx.preference.PreferenceCategory
+import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceManager
 import androidx.preference.SwitchPreferenceCompat
 import com.mavenkalabs.adskipper.engage.ExperimentalFeature
 import com.mavenkalabs.adskipper.engage.UsageDataManager
 import com.mavenkalabs.adskipper.util.AppLog
+import com.mavenkalabs.adskipper.util.ProUtils
 import com.mavenkalabs.adskipper.util.UiUtils
+import com.mavenkalabs.adskipper.util.ProUtils
+import com.mavenkalabs.adskipper.voice.VoiceTileService
 
 class SettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -41,6 +57,7 @@ class SettingsActivity : AppCompatActivity() {
 
             // check for device specific features
             handleTVSupportPrefs()
+            handleProPrefs()
         }
 
         private fun handleTVSupportPrefs() {
@@ -72,6 +89,41 @@ class SettingsActivity : AppCompatActivity() {
 
             }
         }
+
+        private fun handleProPrefs() {
+            val proSettings = findPreference<PreferenceCategory>(getString(R.string.pref_key_pro_settings))
+            if (proSettings != null) {
+                if (ProUtils.isPro()) {
+                    proSettings.isVisible = true
+
+                    val voiceCommandSwitch = findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_pro_enable_voice))
+
+                    voiceCommandSwitch?.onPreferenceChangeListener =
+                        Preference.OnPreferenceChangeListener { _, newValue ->
+                            val isChecked = newValue as Boolean
+
+                            if (!isChecked) {
+                                return@OnPreferenceChangeListener true
+                            }
+
+                            val isGranted = ContextCompat.checkSelfPermission(
+                                requireContext(),
+                                Manifest.permission.RECORD_AUDIO
+                            ) == PackageManager.PERMISSION_GRANTED
+
+                            if (isGranted) {
+                                return@OnPreferenceChangeListener true
+                            } else {
+                                requestAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                return@OnPreferenceChangeListener false
+                            }
+                        }
+                } else {
+                    preferenceScreen.removePreferenceRecursively(getString(R.string.pref_key_pro_settings))
+                }
+            }
+        }
+
 
         private fun handleLogCapturePrefs() {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {

@@ -11,6 +11,7 @@
     <string name="pref_key_settings_tv_support" translatable="false">tv_support</string>
     <string name="pref_key_cat_experimental" translatable="false">experimental_category</string>
     <string name="pref_key_experimental_tv_support_enabled_on" translatable="false">tv_support_enabled_on</string>
+    <string name="pref_key_pro_enable_voice" translatable="false">voice_enabled</string>
 
     <!-- Strings used commonly -->
     <string name="go_to_a11y_settings">Accessibility Settings</string>
