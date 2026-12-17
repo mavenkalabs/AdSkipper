@@ -10,7 +10,6 @@
     <string name="pref_key_settings_nav_ts" translatable="false">settings_nav_ts</string>
     <string name="pref_key_settings_tv_support" translatable="false">tv_support</string>
     <string name="pref_key_cat_experimental" translatable="false">experimental_category</string>
-    <string name="pref_key_experimental_tv_support_enabled_on" translatable="false">tv_support_enabled_on</string>
     <string name="pref_key_settings_voice_support" translatable="false">voice_enabled</string>
 
     <!-- Strings used commonly -->
@@ -31,7 +30,7 @@
     <string name="label_tv_support_desc">Android TV support (English only)</string>
     <string name="label_tv_support">Enable for Android TV</string>
     <string name="label_voice">Voice Commands</string>
-    <string name="label_voice_desc">Will need audio recording permission</string>
+    <string name="label_voice_desc">Needs audio permission.\nActivate with \"OK miri\". Supports: \"Swipe up\", \"Swipe down\", \"Turn off\".</string>
     <string name="error_init_voice">Error in enabling voice commands</string>
     <string name="error_voice_permission">Audio recording permission is required for voice commands</string>
 
@@ -47,11 +46,10 @@
     <string name="label_premium_subscription_prompt2">Your support helps us make it better</string>
     <string name="label_premium_buy_subscription">Buy coffee</string>
     <string name="label_premium_review">Rate us</string>
-    <string name="label_premium_share">Share</string>
 
     <!-- Strings used in tile service -->
     <string name="label_voice_cmd_tile">Voice Commands</string>
-    <string name="label_voice_cmd_tile_desc">Add quick tile for enabling/disabling voice commands</string>
+    <string name="label_voice_cmd_tile_desc">Add quick tile for easy enabling/disabling this feature</string>
 
     <!-- engagement related -->
     <string name="label_engagement_name">Ads skipped or muted</string>

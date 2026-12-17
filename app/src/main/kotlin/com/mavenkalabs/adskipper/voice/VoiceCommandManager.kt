@@ -20,6 +20,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.vosk.Model
 import org.vosk.Recognizer
+import kotlin.time.Duration.Companion.milliseconds
 
 enum class DetectionState {
     WAKE_WORD,
@@ -29,7 +30,8 @@ enum class DetectionState {
 
 enum class VoiceCommand (val phrases: List<String>) {
     SWIPE_UP (listOf("swipe up", "swip up")),
-    SWIPE_DOWN(listOf("swipe down", "swip down"))
+    SWIPE_DOWN(listOf("swipe down", "swip down")),
+    TURN_OFF(listOf("turn off")),
 }
 
 object VoiceCommandManager {
@@ -217,7 +219,7 @@ object VoiceCommandManager {
     private fun resetTimeoutTimer(audioDucker: AudioDucker?) {
         timeoutJob?.cancel() // Invalidate the previous countdown instantly
         timeoutJob = engineScope.launch {
-            delay(TIMEOUT_DURATION_MS)
+            delay(TIMEOUT_DURATION_MS.milliseconds)
 
             // If the delay completes without cancellation, target state shifts back
             if (currentState == DetectionState.COMMAND) {

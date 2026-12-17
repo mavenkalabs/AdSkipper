@@ -18,7 +18,6 @@ import android.util.Log
 import android.view.WindowManager
 import android.view.WindowMetrics
 import android.view.accessibility.AccessibilityEvent
-import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
@@ -27,8 +26,8 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import com.mavenkalabs.adskipper.MainActivity
 import com.mavenkalabs.adskipper.R
-import com.mavenkalabs.adskipper.engage.StatsSummaryWorker
 import com.mavenkalabs.adskipper.engage.UsageDataManager
+import com.mavenkalabs.adskipper.engage.WeeklyTaskWorker
 import com.mavenkalabs.adskipper.handler.EventHandler
 import com.mavenkalabs.adskipper.handler.impl.ClickHandler
 import com.mavenkalabs.adskipper.handler.impl.MuteHandler
@@ -48,7 +47,6 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.time.Duration.Companion.days
 
 @SuppressLint("AccessibilityPolicy")
 class AdSkipperService : AccessibilityService() {
@@ -84,14 +82,6 @@ class AdSkipperService : AccessibilityService() {
         }
     }
     @Volatile private var isVoiceEngineStarted = false
-
-    private var currentPackageName: String? = null
-
-    private val ignoredSystemPackages = setOf(
-        "com.android.systemui",
-        "com.google.android.permissioncontroller",
-        "com.android.packageinstaller"
-    )
 
     private var audioDucker : AudioDucker? = null
 
@@ -239,8 +229,7 @@ class AdSkipperService : AccessibilityService() {
         if (prefs.getBoolean(getString(R.string.pref_key_enable_logging), false)) AppLog.enable() else AppLog.disable()
         prefs.registerOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener { p: SharedPreferences?, key: String? ->
             if (key == getString(R.string.pref_key_settings_tv_support)) {
-                val lastEnabled = prefs.getLong(getString(R.string.pref_key_experimental_tv_support_enabled_on), 0)
-                if (p!!.getBoolean(key, false) && (lastEnabled + 60.days.inWholeMilliseconds) > System.currentTimeMillis()) {
+                if (p!!.getBoolean(key, false)) {
                     eventHandlers["com.google.android.youtube.tv"] = listOf(ScreenshottingHandler(this@AdSkipperService))
                 } else {
                     eventHandlers.remove("com.google.android.youtube.tv")
@@ -312,8 +301,7 @@ class AdSkipperService : AccessibilityService() {
                 ),
             ))
 
-            if (prefs.getBoolean(getString(R.string.pref_key_settings_tv_support), false) &&
-                (prefs.getLong(getString(R.string.pref_key_experimental_tv_support_enabled_on), 0) + 60.days.inWholeMilliseconds) > System.currentTimeMillis())
+            if (prefs.getBoolean(getString(R.string.pref_key_settings_tv_support), false))
                 put("com.google.android.youtube.tv", listOf(ScreenshottingHandler(this@AdSkipperService))
             )
         }.toMutableMap()
@@ -344,7 +332,7 @@ class AdSkipperService : AccessibilityService() {
         }
 
         hasPendingWork.set(false)
-        val workRequest = PeriodicWorkRequestBuilder<StatsSummaryWorker>(
+        val workRequest = PeriodicWorkRequestBuilder<WeeklyTaskWorker>(
             repeatInterval = SUMMARY_NOTIF_INTERVAL,
             repeatIntervalTimeUnit = TimeUnit.DAYS
         )
@@ -383,6 +371,7 @@ class AdSkipperService : AccessibilityService() {
                     VoiceCommandManager.startEngine(voiceModel, audioDucker) { when(it) {
                         VoiceCommand.SWIPE_UP -> performSwipe(true)
                         VoiceCommand.SWIPE_DOWN -> performSwipe(false)
+                        VoiceCommand.TURN_OFF -> stopVoiceInteractionEngine()
                     } }
                     isVoiceEngineStarted = true
                     Log.d(TAG, "started voice engine")

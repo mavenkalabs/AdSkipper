@@ -13,13 +13,16 @@ import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
+import androidx.preference.PreferenceManager
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.mavenkalabs.adskipper.MainActivity
 import com.mavenkalabs.adskipper.R
 import com.mavenkalabs.adskipper.service.AdSkipperService
+import kotlin.time.Duration.Companion.days
 
-class StatsSummaryWorker(
+class WeeklyTaskWorker(
     appContext: Context,
     workerParams: WorkerParameters
 ) : CoroutineWorker(appContext, workerParams) {
@@ -35,11 +38,30 @@ class StatsSummaryWorker(
         }
 
         UsageDataManager.init(applicationContext)
+
+        checkExperimentalFeatures(applicationContext)
+
         UsageDataManager.takeSnapshot()
         createSummaryChannel(applicationContext)
         showSummaryNotification(applicationContext)
 
         return Result.success()
+    }
+
+    private fun checkExperimentalFeatures(context: Context) {
+        val prefManager = PreferenceManager.getDefaultSharedPreferences(context)
+        ExperimentalFeature.entries.forEach {
+            val featureKey = "${ UsageDataManager.EXPERIMENTAL_FEATURE_ENABLED_ON_PREFIX}${it.name}".lowercase()
+            if (prefManager.getBoolean(featureKey, false)) {
+                val enabledOnKey = "$featureKey${UsageDataManager.EXPERIMENTAL_FEATURE_ENABLED_ON_SUFFIX}".lowercase()
+                val enabledOn = prefManager.getLong(enabledOnKey, Long.MAX_VALUE)
+                if (enabledOn <= (System.currentTimeMillis() - (7*UsageDataManager.EXPERIMENTAL_FEATURE_USAGE_LIFE_WEEKS.days.inWholeMilliseconds))) {
+                    prefManager.edit {
+                        putBoolean(featureKey, false)
+                    }
+                }
+            }
+        }
     }
 
     private fun createSummaryChannel(context: Context) {

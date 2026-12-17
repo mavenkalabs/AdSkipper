@@ -10,7 +10,8 @@ import com.mavenkalabs.adskipper.R
 import java.util.concurrent.atomic.AtomicReference
 
 enum class ExperimentalFeature {
-    TV_SUPPORT
+    TV_SUPPORT,
+    VOICE_SUPPORT,
 }
 
 object UsageDataManager {
@@ -85,8 +86,7 @@ object UsageDataManager {
         return newVal
     }
 
-    fun logExperimentalFeatureUsage(feature: ExperimentalFeature, isEnabled: Boolean) {
-        val featureName = "${ExperimentalFeature::class.java.name.lowercase()}_${feature.name.lowercase()}"
+    fun logExperimentalFeatureUsage(featureName: String, isEnabled: Boolean) {
         val context = contextRef.get()
         context?.let {
             val analytics = FirebaseAnalytics.getInstance(it)
@@ -142,4 +142,8 @@ object UsageDataManager {
     const val USAGE_DATA_KEY_AD_COUNT_S1 = "adCountS1"
     const val USAGE_DATA_KEY_SKIP_COUNT_LIFE_TIME = "skipCountLifeTime"
     const val USAGE_DATA_KEY_AD_COUNT_LIFE_TIME = "adCountLifeTime"
+
+    const val EXPERIMENTAL_FEATURE_ENABLED_ON_SUFFIX = "_enabled_on"
+    const val EXPERIMENTAL_FEATURE_ENABLED_ON_PREFIX = "pref_key_settings_"
+    const val EXPERIMENTAL_FEATURE_USAGE_LIFE_WEEKS = 9
 }
