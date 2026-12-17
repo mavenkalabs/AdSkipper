@@ -6,8 +6,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
-import android.Manifest
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -17,19 +15,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
-import androidx.core.content.ContextCompat
 import androidx.preference.Preference
-import androidx.preference.PreferenceCategory
-import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceManager
 import androidx.preference.SwitchPreferenceCompat
 import com.mavenkalabs.adskipper.engage.ExperimentalFeature
 import com.mavenkalabs.adskipper.engage.UsageDataManager
 import com.mavenkalabs.adskipper.util.AppLog
-import com.mavenkalabs.adskipper.util.ProUtils
 import com.mavenkalabs.adskipper.util.UiUtils
-import com.mavenkalabs.adskipper.util.ProUtils
 import com.mavenkalabs.adskipper.voice.VoiceTileService
 
 class SettingsActivity : AppCompatActivity() {
@@ -49,6 +42,36 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     class SettingsFragment : PreferenceFragmentCompat() {
+        private val requestAudioPermissionLauncher = registerForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { isGranted: Boolean ->
+            val voiceCommandSwitch = findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_settings_voice_support))
+            if (isGranted) {
+                voiceCommandSwitch?.isChecked = true
+                promptUserToAddTile(requireContext())
+            } else {
+                voiceCommandSwitch?.isChecked = false
+                Toast.makeText(requireContext(), R.string.error_voice_permission, Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        fun promptUserToAddTile(context: Context) {
+            // Only available on Android 13 (API 33) and above
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                // Fallback: Show instructions on how to add the tile manually
+                Toast.makeText(requireContext(), R.string.label_voice_cmd_tile_desc, Toast.LENGTH_LONG).show()
+                return
+            }
+
+            val statusBarManager = context.getSystemService(StatusBarManager::class.java) ?: return
+
+            statusBarManager.requestAddTileService(
+                ComponentName(context, VoiceTileService::class.java),
+                getString(R.string.label_voice_cmd_tile), // Label shown in the prompt
+                Icon.createWithResource(context, R.drawable.ic_voice_cmd_tile), // Icon shown in the prompt
+                context.mainExecutor
+            ) {}
+        }
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             setPreferencesFromResource(R.xml.preferences, rootKey)
 
@@ -57,15 +80,15 @@ class SettingsActivity : AppCompatActivity() {
 
             // check for device specific features
             handleTVSupportPrefs()
-            handleProPrefs()
+
+            // handle voice prefs
+            handleVoicePrefs()
         }
 
         private fun handleTVSupportPrefs() {
             val tvSupportPref = findPreference<Preference?>(getString(R.string.pref_key_settings_tv_support))
-            val experimentalCategory = findPreference<Preference?>(getString(R.string.pref_key_cat_experimental))
             if (!UiUtils.isTV(requireContext())) {
                 tvSupportPref?.isVisible = false
-                experimentalCategory?.isVisible = false
             } else {
                 tvSupportPref?.onPreferenceChangeListener =
                     Preference.OnPreferenceChangeListener { _, newValue ->
@@ -86,42 +109,32 @@ class SettingsActivity : AppCompatActivity() {
 
                         true
                     }
-
             }
         }
 
-        private fun handleProPrefs() {
-            val proSettings = findPreference<PreferenceCategory>(getString(R.string.pref_key_pro_settings))
-            if (proSettings != null) {
-                if (ProUtils.isPro()) {
-                    proSettings.isVisible = true
+        private fun handleVoicePrefs() {
+            val voiceCommandSwitch = findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_settings_voice_support))
 
-                    val voiceCommandSwitch = findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_pro_enable_voice))
+            voiceCommandSwitch?.onPreferenceChangeListener =
+                Preference.OnPreferenceChangeListener { _, newValue ->
+                    val isChecked = newValue as Boolean
 
-                    voiceCommandSwitch?.onPreferenceChangeListener =
-                        Preference.OnPreferenceChangeListener { _, newValue ->
-                            val isChecked = newValue as Boolean
+                    if (!isChecked) {
+                        return@OnPreferenceChangeListener true
+                    }
 
-                            if (!isChecked) {
-                                return@OnPreferenceChangeListener true
-                            }
+                    val isGranted = ContextCompat.checkSelfPermission(
+                        requireContext(),
+                        Manifest.permission.RECORD_AUDIO
+                    ) == PackageManager.PERMISSION_GRANTED
 
-                            val isGranted = ContextCompat.checkSelfPermission(
-                                requireContext(),
-                                Manifest.permission.RECORD_AUDIO
-                            ) == PackageManager.PERMISSION_GRANTED
-
-                            if (isGranted) {
-                                return@OnPreferenceChangeListener true
-                            } else {
-                                requestAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                return@OnPreferenceChangeListener false
-                            }
-                        }
-                } else {
-                    preferenceScreen.removePreferenceRecursively(getString(R.string.pref_key_pro_settings))
+                    if (isGranted) {
+                        return@OnPreferenceChangeListener true
+                    } else {
+                        requestAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        return@OnPreferenceChangeListener false
+                    }
                 }
-            }
         }
 
 

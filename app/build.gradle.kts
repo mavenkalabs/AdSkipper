@@ -14,8 +14,8 @@ android {
         applicationId = "com.mavenkalabs.adskipper"
         minSdk = 24
         targetSdk = 37
-        versionCode = 30
-        versionName = "1.0.30"
+        versionCode = 31
+        versionName = "1.0.31"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -72,21 +72,17 @@ dependencies {
     implementation("androidx.preference:preference-ktx:1.2.1")
     implementation("androidx.annotation:annotation:1.11.0")
     implementation("androidx.preference:preference:1.2.1")
-    implementation("androidx.fragment:fragment:1.9.1")
-    implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.fragment:fragment:1.9.2")
+    implementation("androidx.core:core-ktx:1.20.0")
     implementation("com.revenuecat.purchases:purchases:11.8.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
-    implementation(platform("com.google.firebase:firebase-bom:34.19.0"))
-    implementation("com.google.firebase:firebase-analytics")
-
-    implementation("com.revenuecat.purchases:purchases:11.3.0")
+    implementation("com.google.firebase:firebase-analytics:24.0.0")
     implementation("com.alphacephei:vosk-android:0.3.75")
+
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20260814")
     testImplementation(kotlin("test"))
     testImplementation("org.mockito.kotlin:mockito-kotlin:6.4.0")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
-
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 
     // Core library

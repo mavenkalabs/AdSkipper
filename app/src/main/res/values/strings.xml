@@ -11,7 +11,7 @@
     <string name="pref_key_settings_tv_support" translatable="false">tv_support</string>
     <string name="pref_key_cat_experimental" translatable="false">experimental_category</string>
     <string name="pref_key_experimental_tv_support_enabled_on" translatable="false">tv_support_enabled_on</string>
-    <string name="pref_key_pro_enable_voice" translatable="false">voice_enabled</string>
+    <string name="pref_key_settings_voice_support" translatable="false">voice_enabled</string>
 
     <!-- Strings used commonly -->
     <string name="go_to_a11y_settings">Accessibility Settings</string>
@@ -30,6 +30,10 @@
     <string name="title_category_experimental_desc">By enabling, you agree to share anonymous metrics.</string>
     <string name="label_tv_support_desc">Android TV support (English only)</string>
     <string name="label_tv_support">Enable for Android TV</string>
+    <string name="label_voice">Voice Commands</string>
+    <string name="label_voice_desc">Will need audio recording permission</string>
+    <string name="error_init_voice">Error in enabling voice commands</string>
+    <string name="error_voice_permission">Audio recording permission is required for voice commands</string>
 
     <!-- Strings used in main activity -->
     <string name="label_a11y_service_disabled">Ad Skipper is an app that automates clicking the Skip Ads button that appears in certain video apps.\n\nIt uses Accessibility features to scan window content, detect the Skip Ads button and then click on the Skip Ads button on your behalf.\n\nAd Skipper does not use or share any of your personal information or data.\n \nClick on Agree to continue and enable the service in Accessibility Settings.</string>
@@ -44,6 +48,10 @@
     <string name="label_premium_buy_subscription">Buy coffee</string>
     <string name="label_premium_review">Rate us</string>
     <string name="label_premium_share">Share</string>
+
+    <!-- Strings used in tile service -->
+    <string name="label_voice_cmd_tile">Voice Commands</string>
+    <string name="label_voice_cmd_tile_desc">Add quick tile for enabling/disabling voice commands</string>
 
     <!-- engagement related -->
     <string name="label_engagement_name">Ads skipped or muted</string>

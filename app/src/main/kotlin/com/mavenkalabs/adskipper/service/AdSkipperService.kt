@@ -14,10 +14,12 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.os.Build
 import android.os.UserManager
+import android.util.Log
 import android.view.WindowManager
 import android.view.WindowMetrics
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
@@ -34,10 +36,18 @@ import com.mavenkalabs.adskipper.handler.impl.ScreenshottingHandler
 import com.mavenkalabs.adskipper.rules.RulesParser
 import com.mavenkalabs.adskipper.util.AppLog
 import com.mavenkalabs.adskipper.util.ServiceFactory
+import com.mavenkalabs.adskipper.voice.AudioDucker
+import com.mavenkalabs.adskipper.voice.VoiceCommand
+import com.mavenkalabs.adskipper.voice.VoiceCommandManager
+import com.mavenkalabs.adskipper.voice.VoiceModelManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.collections.contains
 import kotlin.time.Duration.Companion.days
 
 @SuppressLint("AccessibilityPolicy")
@@ -91,8 +101,6 @@ class AdSkipperService : AccessibilityService() {
         eventPkgName?:return
 
         try {
-            checkWindowInFocus(event)
-
             eventHandlers[eventPkgName]?.forEach {
                 it.handle(event, rootInActiveWindow)
             }
@@ -100,63 +108,6 @@ class AdSkipperService : AccessibilityService() {
             AppLog.e(TAG, "Unexpected error", e)
         }
     }
-
-    private fun checkWindowInFocus(event: AccessibilityEvent?) {
-        event ?: return
-
-        if (shouldCheckActiveWindow(event)) {
-            val activePackage = resolveActiveAppPackage() ?: return
-
-            if (activePackage !in ignoredSystemPackages && activePackage != currentPackageName) {
-                currentPackageName = activePackage
-
-                if (!(packageClickRules.get()?.contains(currentPackageName)
-                        ?: false) && !(packageMuteRules.get()?.contains(currentPackageName)
-                        ?: false)
-                ) {
-                    stopVoiceInteractionEngine()
-                } else {
-                    startVoiceInteractionEngine()
-                }
-            }
-        }
-    }
-
-    private fun resolveActiveAppPackage(): String? {
-        val currentWindows = windows ?: return null
-
-        // 1. Look for the active or focused window that is specifically an APPLICATION
-        val targetWindow = currentWindows.firstOrNull { window ->
-            window.type == AccessibilityWindowInfo.TYPE_APPLICATION &&
-                    (window.isActive || window.isFocused)
-        } ?: currentWindows
-            // 2. Fallback: if a system window temporarily holds focus (e.g., notification shade),
-            // find the highest-layer visible application window underneath it
-            .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
-            .maxByOrNull { it.layer }
-
-        val rootNode = targetWindow?.root ?: return null
-        val packageName = rootNode.packageName?.toString()
-
-        return packageName
-    }
-
-    private fun shouldCheckActiveWindow(event: AccessibilityEvent): Boolean {
-        return when (event.eventType) {
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> true
-            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    val changes = event.windowChanges
-                    (changes and AccessibilityEvent.WINDOWS_CHANGE_ACTIVE) != 0 ||
-                            (changes and AccessibilityEvent.WINDOWS_CHANGE_FOCUSED) != 0
-                } else {
-                    true
-                }
-            }
-            else -> false
-        }
-    }
-
 
     private fun performSwipe(up: Boolean = false) {
         val windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
@@ -294,6 +245,14 @@ class AdSkipperService : AccessibilityService() {
                 } else {
                     eventHandlers.remove("com.google.android.youtube.tv")
                 }
+            } else if (key == getString(R.string.pref_key_settings_voice_support)) {
+                val voiceEnabled = prefs.getBoolean(key, false)
+
+                if (voiceEnabled) {
+                    startVoiceInteractionEngine()
+                } else {
+                    stopVoiceInteractionEngine()
+                }
             }
         }.also { prefChangeListener = AtomicReference(it) })
 
@@ -413,7 +372,7 @@ class AdSkipperService : AccessibilityService() {
         if (voiceEngineStarterJob?.isActive == true || isVoiceEngineStarted)  return
 
         val isVoiceCommandEnabled = PreferenceManager.getDefaultSharedPreferences(applicationContext)
-            .getBoolean(getString(R.string.pref_key_pro_enable_voice), false)
+            .getBoolean(getString(R.string.pref_key_settings_voice_support), false)
 
         if (!isVoiceCommandEnabled) return
 

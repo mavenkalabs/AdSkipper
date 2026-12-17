@@ -12,7 +12,7 @@ class VoiceTileService : TileService() {
 
         qsTile?.let { tile ->
             val enabled = PreferenceManager.getDefaultSharedPreferences(applicationContext)
-                .getBoolean(getString(R.string.pref_key_pro_enable_voice), false)
+                .getBoolean(getString(R.string.pref_key_settings_voice_support), false)
             tile.state = if (enabled) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
 
             tile.updateTile()
@@ -30,7 +30,7 @@ class VoiceTileService : TileService() {
         }
 
         PreferenceManager.getDefaultSharedPreferences(applicationContext).edit {
-            putBoolean(getString(R.string.pref_key_pro_enable_voice), tile.state == Tile.STATE_ACTIVE)
+            putBoolean(getString(R.string.pref_key_settings_voice_support), tile.state == Tile.STATE_ACTIVE)
         }
 
         tile.updateTile()
