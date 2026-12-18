@@ -21,6 +21,7 @@ import androidx.preference.PreferenceManager
 import androidx.preference.SwitchPreferenceCompat
 import com.mavenkalabs.adskipper.engage.UsageDataManager
 import com.mavenkalabs.adskipper.util.AppLog
+import com.mavenkalabs.adskipper.util.FeedbackHelper
 import com.mavenkalabs.adskipper.util.UiUtils
 import com.mavenkalabs.adskipper.voice.VoiceTileService
 import kotlin.time.Duration.Companion.days
@@ -77,6 +78,16 @@ class SettingsActivity : AppCompatActivity() {
 
             // not available for old devices since the log capture needs permission request etc
             handleLogCapturePrefs()
+
+            findPreference<Preference>(getString(R.string.pref_key_feedback))?.onPreferenceClickListener =
+                Preference.OnPreferenceClickListener { _ ->
+                    FeedbackHelper.openFeedbackForm(
+                        context = requireContext(),
+                        appVersion = BuildConfig.VERSION_NAME
+                    )
+
+                    true
+                }
 
             checkExperimentalPrefVisibility()
 

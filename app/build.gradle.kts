@@ -50,6 +50,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
     buildFeatures {
+        buildConfig = true
         viewBinding = true
         resValues = true
     }
@@ -74,13 +75,14 @@ dependencies {
     implementation("androidx.preference:preference:1.2.1")
     implementation("androidx.fragment:fragment:1.9.2")
     implementation("androidx.core:core-ktx:1.20.0")
-    implementation("com.revenuecat.purchases:purchases:11.8.0")
+    implementation("com.revenuecat.purchases:purchases:11.10.1")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.firebase:firebase-analytics:24.0.0")
     implementation("com.alphacephei:vosk-android:0.3.75")
+    implementation("androidx.browser:browser:1.10.0")
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20260814")
+    testImplementation("org.json:json:20261213")
     testImplementation(kotlin("test"))
     testImplementation("org.mockito.kotlin:mockito-kotlin:6.4.0")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")

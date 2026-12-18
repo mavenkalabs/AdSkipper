@@ -21,6 +21,11 @@
             android:key="@string/pref_key_dump_logs"
             android:title="@string/label_dump_logs"
             android:summary="@string/label_dump_logs_desc" />
+        <Preference
+            app:iconSpaceReserved="false"
+            android:key="@string/pref_key_feedback"
+            android:title="@string/label_feedback"
+            android:summary="@string/label_feedback_desc" />
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/title_category_experimental"
         android:summary="@string/title_category_experimental_desc"

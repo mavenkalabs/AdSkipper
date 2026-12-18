@@ -264,7 +264,7 @@ class AdSkipperService : AccessibilityService() {
                             "skip_ad_button",
                             "modern_miniplayer_skip_ad_button",
                             "overflow_button&expanded_cta_buttons&!player_learn_more_button",
-                            "list_item_text[1]&_ruleid_no_recent_user_click,2000"
+                            "list_item_text[1]&design_bottom_sheet&_ruleid_no_recent_user_click,2000"
                         ).map
                         { rulesParser.parse(it, "com.google.android.youtube") }
                             .toTypedArray())),
