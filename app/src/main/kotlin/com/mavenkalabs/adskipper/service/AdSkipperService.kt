@@ -1,6 +1,8 @@
 package com.mavenkalabs.adskipper.service
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.accessibilityservice.GestureDescription.StrokeDescription
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -8,8 +10,15 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
+import android.graphics.Path
+import android.graphics.Rect
+import android.os.Build
 import android.os.UserManager
+import android.util.Log
+import android.view.WindowManager
+import android.view.WindowMetrics
 import android.view.accessibility.AccessibilityEvent
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
@@ -17,8 +26,8 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import com.mavenkalabs.adskipper.MainActivity
 import com.mavenkalabs.adskipper.R
-import com.mavenkalabs.adskipper.engage.StatsSummaryWorker
 import com.mavenkalabs.adskipper.engage.UsageDataManager
+import com.mavenkalabs.adskipper.engage.WeeklyTaskWorker
 import com.mavenkalabs.adskipper.handler.EventHandler
 import com.mavenkalabs.adskipper.handler.impl.ClickHandler
 import com.mavenkalabs.adskipper.handler.impl.MuteHandler
@@ -26,10 +35,18 @@ import com.mavenkalabs.adskipper.handler.impl.ScreenshottingHandler
 import com.mavenkalabs.adskipper.rules.RulesParser
 import com.mavenkalabs.adskipper.util.AppLog
 import com.mavenkalabs.adskipper.util.ServiceFactory
+import com.mavenkalabs.adskipper.voice.AudioDucker
+import com.mavenkalabs.adskipper.voice.VoiceCommand
+import com.mavenkalabs.adskipper.voice.VoiceCommandManager
+import com.mavenkalabs.adskipper.voice.VoiceModelManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.time.Duration.Companion.days
 
 @SuppressLint("AccessibilityPolicy")
 class AdSkipperService : AccessibilityService() {
@@ -48,6 +65,26 @@ class AdSkipperService : AccessibilityService() {
         }
     }
 
+    private var voiceEngineStarterJob : Job? = null
+
+    private val screenStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> stopVoiceInteractionEngine()
+                Intent.ACTION_SCREEN_ON -> {
+                    if (voiceEngineStarterJob?.isActive == true) return
+
+                    voiceEngineStarterJob = CoroutineScope(Dispatchers.IO).launch {
+                        startVoiceInteractionEngine()
+                    }
+                }
+            }
+        }
+    }
+    @Volatile private var isVoiceEngineStarted = false
+
+    private var audioDucker : AudioDucker? = null
+
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val eventPkgName =
             (if (event.packageName != null) event.packageName.toString() else null)
@@ -60,6 +97,56 @@ class AdSkipperService : AccessibilityService() {
         } catch (e: Exception) {
             AppLog.e(TAG, "Unexpected error", e)
         }
+    }
+
+    private fun performSwipe(up: Boolean = false) {
+        val windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+
+        val screenWidth: Int
+        val screenHeight: Int
+
+        // 1. Resolve screen metrics safely across varying Android SDK baselines
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val windowMetrics: WindowMetrics = windowManager.currentWindowMetrics
+            val bounds: Rect = windowMetrics.bounds
+            screenWidth = bounds.width()
+            screenHeight = bounds.height()
+        } else {
+            // Legacy metric gathering fallback for older engine baselines
+            val displayMetrics = android.util.DisplayMetrics()
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay.getRealMetrics(displayMetrics)
+            screenWidth = displayMetrics.widthPixels
+            screenHeight = displayMetrics.heightPixels
+        }
+        // 1. Establish structural coordinates based on screen bounds
+        val startX = screenWidth / 2f
+        val startY = if (up) screenHeight * 0.8f else screenHeight * 0.2f // Start 80% down the screen
+        val endX = screenWidth / 2f
+        val endY = if (up) screenHeight * 0.2f else screenHeight * 0.8f   // End 20% down from the top
+
+        // 2. Map out the linear trajectory path
+        val swipePath = Path().apply {
+            moveTo(startX, startY)
+            lineTo(endX, endY)
+        }
+
+        /*
+         * 3. Construct the Gesture Stroke
+         * Parameter 1: The drawn path trajectory
+         * Parameter 2: Start delay in milliseconds (0 means execute instantly)
+         * Parameter 3: Stroke duration in milliseconds (300ms is standard for a quick swipe)
+         */
+        val strokeDescription = StrokeDescription(swipePath, 0, 300)
+
+        // 4. Build the immutable gesture manifest
+        val gestureBuilder = GestureDescription.Builder().apply {
+            addStroke(strokeDescription)
+        }
+        val gestureDescription = gestureBuilder.build()
+
+        // 5. Fire the gesture down into the active window pipeline
+        dispatchGesture(gestureDescription, null, null) // Passing null uses the main system worker thread
     }
 
     override fun onInterrupt() {
@@ -107,11 +194,31 @@ class AdSkipperService : AccessibilityService() {
             unregisterReceiver(unlockReceiver)
             isUnlockReceiverRegistered = false
         }
+        unregisterReceiver(screenStateReceiver)
+
+        voiceEngineStarterJob?.cancel()
+        voiceEngineStarterJob = null
+
+        stopVoiceInteractionEngine()
+
         super.onDestroy()
     }
 
     public override fun onServiceConnected() {
         super.onServiceConnected()
+
+        audioDucker = AudioDucker(this)
+
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) { // Android 13+
+            registerReceiver(screenStateReceiver, filter, RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(screenStateReceiver, filter)
+        }
 
         UsageDataManager.init(applicationContext)
 
@@ -122,11 +229,18 @@ class AdSkipperService : AccessibilityService() {
         if (prefs.getBoolean(getString(R.string.pref_key_enable_logging), false)) AppLog.enable() else AppLog.disable()
         prefs.registerOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener { p: SharedPreferences?, key: String? ->
             if (key == getString(R.string.pref_key_settings_tv_support)) {
-                val lastEnabled = prefs.getLong(getString(R.string.pref_key_experimental_tv_support_enabled_on), 0)
-                if (p!!.getBoolean(key, false) && (lastEnabled + 60.days.inWholeMilliseconds) > System.currentTimeMillis()) {
+                if (p!!.getBoolean(key, false)) {
                     eventHandlers["com.google.android.youtube.tv"] = listOf(ScreenshottingHandler(this@AdSkipperService))
                 } else {
                     eventHandlers.remove("com.google.android.youtube.tv")
+                }
+            } else if (key == getString(R.string.pref_key_settings_voice_support)) {
+                val voiceEnabled = prefs.getBoolean(key, false)
+
+                if (voiceEnabled) {
+                    startVoiceInteractionEngine()
+                } else {
+                    stopVoiceInteractionEngine()
                 }
             }
         }.also { prefChangeListener = AtomicReference(it) })
@@ -150,7 +264,7 @@ class AdSkipperService : AccessibilityService() {
                             "skip_ad_button",
                             "modern_miniplayer_skip_ad_button",
                             "overflow_button&expanded_cta_buttons&!player_learn_more_button",
-                            "list_item_text[1]&_ruleid_no_recent_user_click,2000"
+                            "list_item_text[1]&design_bottom_sheet&_ruleid_no_recent_user_click,2000"
                         ).map
                         { rulesParser.parse(it, "com.google.android.youtube") }
                             .toTypedArray())),
@@ -187,8 +301,7 @@ class AdSkipperService : AccessibilityService() {
                 ),
             ))
 
-            if (prefs.getBoolean(getString(R.string.pref_key_settings_tv_support), false) &&
-                (prefs.getLong(getString(R.string.pref_key_experimental_tv_support_enabled_on), 0) + 60.days.inWholeMilliseconds) > System.currentTimeMillis())
+            if (prefs.getBoolean(getString(R.string.pref_key_settings_tv_support), false))
                 put("com.google.android.youtube.tv", listOf(ScreenshottingHandler(this@AdSkipperService))
             )
         }.toMutableMap()
@@ -219,7 +332,7 @@ class AdSkipperService : AccessibilityService() {
         }
 
         hasPendingWork.set(false)
-        val workRequest = PeriodicWorkRequestBuilder<StatsSummaryWorker>(
+        val workRequest = PeriodicWorkRequestBuilder<WeeklyTaskWorker>(
             repeatInterval = SUMMARY_NOTIF_INTERVAL,
             repeatIntervalTimeUnit = TimeUnit.DAYS
         )
@@ -232,6 +345,45 @@ class AdSkipperService : AccessibilityService() {
             workRequest
         )
     }
+
+
+    private fun stopVoiceInteractionEngine() {
+        if (isVoiceEngineStarted) {
+            isVoiceEngineStarted = false
+            VoiceCommandManager.stopEngine()
+            audioDucker?.stopDucking()
+            Log.d(TAG, "Stopped voice engine")
+        }
+    }
+
+    private fun startVoiceInteractionEngine() {
+        if (voiceEngineStarterJob?.isActive == true || isVoiceEngineStarted)  return
+
+        val isVoiceCommandEnabled = PreferenceManager.getDefaultSharedPreferences(applicationContext)
+            .getBoolean(getString(R.string.pref_key_settings_voice_support), false)
+
+        if (!isVoiceCommandEnabled) return
+
+        voiceEngineStarterJob = CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val voiceModel = VoiceModelManager.getOrFetchModel(this@AdSkipperService)
+                if (voiceModel != null) {
+                    VoiceCommandManager.startEngine(voiceModel, audioDucker) { when(it) {
+                        VoiceCommand.SWIPE_UP -> performSwipe(true)
+                        VoiceCommand.SWIPE_DOWN -> performSwipe(false)
+                        VoiceCommand.TURN_OFF -> stopVoiceInteractionEngine()
+                    } }
+                    isVoiceEngineStarted = true
+                    Log.d(TAG, "started voice engine")
+                }
+            } catch (_ : SecurityException) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(this@AdSkipperService, R.string.error_init_voice, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
 
     companion object {
 
