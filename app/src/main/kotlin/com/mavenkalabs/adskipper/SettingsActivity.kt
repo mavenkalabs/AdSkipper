@@ -158,15 +158,22 @@ class SettingsActivity : AppCompatActivity() {
                         return@OnPreferenceChangeListener true
                     }
 
-                    val isGranted = ContextCompat.checkSelfPermission(
-                        requireContext(),
-                        Manifest.permission.RECORD_AUDIO
-                    ) == PackageManager.PERMISSION_GRANTED
+                    val hasMicrophone = requireContext().packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)
 
-                    if (isGranted) {
-                        return@OnPreferenceChangeListener true
+                    if (hasMicrophone) {
+                        val isGranted = ContextCompat.checkSelfPermission(
+                            requireContext(),
+                            Manifest.permission.RECORD_AUDIO
+                        ) == PackageManager.PERMISSION_GRANTED
+
+                        if (isGranted) {
+                            return@OnPreferenceChangeListener true
+                        } else {
+                            requestAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            return@OnPreferenceChangeListener false
+                        }
                     } else {
-                        requestAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        Toast.makeText(requireContext(), R.string.error_init_voice, Toast.LENGTH_LONG).show()
                         return@OnPreferenceChangeListener false
                     }
                 }
