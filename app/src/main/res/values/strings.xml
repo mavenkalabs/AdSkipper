@@ -71,6 +71,7 @@
         <item>sponsored</item>
         <item>send to</item>
         <item>skip in</item>
+        <item>skip survey</item>
     </string-array>
     <string-array name="labels_click_exclusion_keywords">
         <item>skip in</item>

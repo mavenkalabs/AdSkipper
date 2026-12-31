@@ -371,7 +371,12 @@ class AdSkipperService : AccessibilityService() {
                     VoiceCommandManager.startEngine(voiceModel, audioDucker) { when(it) {
                         VoiceCommand.SWIPE_UP -> performSwipe(true)
                         VoiceCommand.SWIPE_DOWN -> performSwipe(false)
-                        VoiceCommand.TURN_OFF -> stopVoiceInteractionEngine()
+                        VoiceCommand.TURN_OFF -> {
+                            stopVoiceInteractionEngine()
+                            PreferenceManager.getDefaultSharedPreferences(applicationContext).edit {
+                                putBoolean(getString(R.string.pref_key_settings_voice_support), false)
+                            }
+                        }
                     } }
                     isVoiceEngineStarted = true
                     Log.d(TAG, "started voice engine")

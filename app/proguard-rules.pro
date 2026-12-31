@@ -19,3 +19,19 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Keeps top-level and nested classes directly in com.sun.jna (skips subpackages)
+-keep class com.sun.jna.* { *; }
+-keepclassmembers class * extends com.sun.jna.Structure {
+    <fields>;
+}
+-keepclassmembers class * implements com.sun.jna.Library {
+    public <methods>;
+}
+-keepclassmembers class * implements com.sun.jna.Callback {
+    public <methods>;
+}
+-dontwarn com.sun.jna.**
+
+# Keep Vosk JNI bindings
+-keep class org.vosk.** { *; }
